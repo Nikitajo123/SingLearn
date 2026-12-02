@@ -1,13 +1,31 @@
-import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import { createContext, useContext, useState, useEffect, useRef, ReactNode } from 'react';
 import {
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
   signOut,
   onAuthStateChanged,
   updateProfile,
+  User as FirebaseUser,
 } from 'firebase/auth';
+import {
+  doc,
+  getDoc,
+  setDoc,
+  updateDoc,
+  addDoc,
+  collection,
+  query,
+  where,
+  getDocs,
+  arrayUnion,
+  arrayRemove,
+  serverTimestamp,
+  Timestamp,
+  writeBatch,
+} from 'firebase/firestore';
 import { FirebaseError } from 'firebase/app';
-import { auth } from '@/lib/firebase';
+import { auth, db } from '@/lib/firebase';
+import type { UserDoc, AttemptDoc, ExerciseResult } from '@/lib/model';
 
 export interface HistoryEntry {
   songId: string;
@@ -27,9 +45,6 @@ export interface User {
   history: HistoryEntry[];
 }
 
-// Profile data (no password!) – temporary local layer until Firestore model (next task)
-type ProfileData = Omit<User, 'uid' | 'email' | 'username'>;
-
 interface AuthContextType {
   user: User | null;
   loading: boolean;
@@ -37,22 +52,135 @@ interface AuthContextType {
   register: (username: string, password: string, email: string, age: number, nationality: string) => Promise<string | null>;
   logout: () => Promise<void>;
   toggleFavorite: (songId: string) => void;
-  addToHistory: (songId: string, correctGaps: number, totalGaps: number) => void;
+  addToHistory: (songId: string, correctGaps: number, totalGaps: number, extra?: Partial<ExerciseResult>) => void;
 }
 
 const AuthContext = createContext<AuthContextType | null>(null);
 
-const profileKey = (uid: string) => `profile-${uid}`;
+const HISTORY_LIMIT = 20;
 
-const loadProfile = (uid: string): ProfileData => {
-  const saved = localStorage.getItem(profileKey(uid));
-  return saved
-    ? JSON.parse(saved)
-    : { age: 0, nationality: '', favorites: [], history: [] };
+// ---------- Selitev starih podatkov iz localStorage ----------
+
+interface LegacyData {
+  favorites: string[];
+  history: HistoryEntry[];
+  age?: number;
+  nationality?: string;
+}
+
+/** Stara verzija je hranila uporabnike z gesli v čistem besedilu. Gesla odstranimo, podatke obdržimo za selitev. */
+const stripLegacyPasswords = () => {
+  const raw = localStorage.getItem('users');
+  if (raw) {
+    const old = JSON.parse(raw) as Record<string, { password?: string; data: LegacyData }>;
+    const legacy = JSON.parse(localStorage.getItem('legacy-users') || '{}');
+    for (const [name, entry] of Object.entries(old)) legacy[name] = entry.data;
+    localStorage.setItem('legacy-users', JSON.stringify(legacy));
+    localStorage.removeItem('users');
+  }
+  localStorage.removeItem('current-user');
 };
 
-const saveProfile = (uid: string, data: ProfileData) =>
-  localStorage.setItem(profileKey(uid), JSON.stringify(data));
+/** Poišče lokalne podatke uporabnika: začasni sloj (profile-<uid>) ali stari račun z istim uporabniškim imenom. */
+const takeLegacyData = (uid: string, username: string): LegacyData | null => {
+  const profile = localStorage.getItem(`profile-${uid}`);
+  if (profile) {
+    localStorage.removeItem(`profile-${uid}`);
+    return JSON.parse(profile);
+  }
+  const legacy = JSON.parse(localStorage.getItem('legacy-users') || '{}');
+  if (legacy[username]) {
+    const data = legacy[username] as LegacyData;
+    delete legacy[username];
+    localStorage.setItem('legacy-users', JSON.stringify(legacy));
+    return data;
+  }
+  return null;
+};
+
+/** Zapiše stare priljubljene in zgodovino v Firestore (en batch). */
+const migrateLegacy = async (uid: string, data: LegacyData) => {
+  const batch = writeBatch(db);
+  if (data.favorites?.length) {
+    batch.update(doc(db, 'users', uid), { favorites: arrayUnion(...data.favorites) });
+  }
+  for (const h of data.history ?? []) {
+    const parsed = new Date(h.date);
+    batch.set(doc(collection(db, 'attempts')), {
+      uid,
+      songId: h.songId,
+      mode: 'gap',
+      correct: h.correctGaps,
+      total: h.totalGaps,
+      score: h.score,
+      wrongWords: [],
+      durationSec: 0,
+      createdAt: isNaN(parsed.getTime()) ? Timestamp.now() : Timestamp.fromDate(parsed),
+    });
+  }
+  await batch.commit();
+};
+
+// ---------- Firestore ----------
+
+const createUserDoc = async (fbUser: FirebaseUser, username: string, age: number | null, nationality: string | null) => {
+  const data: Omit<UserDoc, 'createdAt' | 'lastActivity'> & { createdAt: unknown; lastActivity: null } = {
+    uid: fbUser.uid,
+    nickname: username,
+    email: fbUser.email ?? '',
+    age,
+    nationality,
+    targetLanguage: null,
+    level: null,
+    classId: null,
+    xp: 0,
+    streak: 0,
+    lastActivity: null,
+    badges: [],
+    favorites: [],
+    createdAt: serverTimestamp(),
+  };
+  await setDoc(doc(db, 'users', fbUser.uid), data);
+};
+
+const loadHistory = async (uid: string): Promise<HistoryEntry[]> => {
+  const snap = await getDocs(query(collection(db, 'attempts'), where('uid', '==', uid)));
+  return snap.docs
+    .map(d => d.data() as AttemptDoc)
+    .sort((a, b) => (b.createdAt?.toMillis() ?? 0) - (a.createdAt?.toMillis() ?? 0))
+    .slice(0, HISTORY_LIMIT)
+    .map(a => ({
+      songId: a.songId,
+      score: a.score,
+      correctGaps: a.correct,
+      totalGaps: a.total,
+      date: (a.createdAt?.toDate() ?? new Date()).toLocaleDateString(),
+    }));
+};
+
+const loadUser = async (fbUser: FirebaseUser): Promise<User> => {
+  const ref = doc(db, 'users', fbUser.uid);
+  let snap = await getDoc(ref);
+  const username = fbUser.displayName ?? fbUser.email?.split('@')[0] ?? '';
+
+  if (!snap.exists()) {
+    const legacy = takeLegacyData(fbUser.uid, username);
+    await createUserDoc(fbUser, username, legacy?.age ?? null, legacy?.nationality ?? null);
+    if (legacy) await migrateLegacy(fbUser.uid, legacy);
+    snap = await getDoc(ref);
+  }
+
+  const data = snap.data() as UserDoc;
+  return {
+    uid: fbUser.uid,
+    username: data.nickname,
+    email: data.email,
+    age: data.age ?? 0,
+    nationality: data.nationality ?? '',
+    favorites: data.favorites ?? [],
+    history: await loadHistory(fbUser.uid),
+  };
+};
 
 const errorMessage = (err: unknown): string => {
   const code = err instanceof FirebaseError ? err.code : '';
@@ -69,51 +197,54 @@ const errorMessage = (err: unknown): string => {
   }
 };
 
+// ---------- Provider ----------
+
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
+  const registering = useRef(false); // med registracijo dokument ustvari register(), ne listener
 
-  // Remove old insecure data (plain-text passwords) from previous version
   useEffect(() => {
-    localStorage.removeItem('users');
-    localStorage.removeItem('current-user');
+    stripLegacyPasswords();
   }, []);
 
-  // Firebase keeps the session; restore user on page reload
   useEffect(() => {
-    const unsub = onAuthStateChanged(auth, fbUser => {
-      if (fbUser) {
-        setUser({
-          uid: fbUser.uid,
-          email: fbUser.email ?? '',
-          username: fbUser.displayName ?? fbUser.email?.split('@')[0] ?? '',
-          ...loadProfile(fbUser.uid),
-        });
-      } else {
+    const unsub = onAuthStateChanged(auth, async fbUser => {
+      if (registering.current) return;
+      try {
+        setUser(fbUser ? await loadUser(fbUser) : null);
+      } catch (err) {
+        console.error('Napaka pri nalaganju uporabnika', err);
         setUser(null);
+      } finally {
+        setLoading(false);
       }
-      setLoading(false);
     });
     return unsub;
   }, []);
 
   const register = async (username: string, password: string, email: string, age: number, nationality: string) => {
+    registering.current = true;
     try {
       const cred = await createUserWithEmailAndPassword(auth, email, password);
       await updateProfile(cred.user, { displayName: username });
-      const profile: ProfileData = { age, nationality, favorites: [], history: [] };
-      saveProfile(cred.user.uid, profile);
-      setUser({ uid: cred.user.uid, email, username, ...profile });
+      const legacy = takeLegacyData(cred.user.uid, username);
+      await createUserDoc(cred.user, username, age, nationality);
+      if (legacy) await migrateLegacy(cred.user.uid, legacy);
+      setUser(await loadUser(cred.user));
       return null;
     } catch (err) {
       return errorMessage(err);
+    } finally {
+      registering.current = false;
+      setLoading(false);
     }
   };
 
   const login = async (email: string, password: string) => {
     try {
       await signInWithEmailAndPassword(auth, email, password);
-      return null; // onAuthStateChanged sets the user
+      return null; // onAuthStateChanged naloži uporabnika
     } catch (err) {
       return errorMessage(err);
     }
@@ -123,23 +254,19 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     await signOut(auth);
   };
 
-  const updateUser = (updated: User) => {
-    setUser(updated);
-    const { uid, email, username, ...profile } = updated;
-    saveProfile(uid, profile);
-  };
-
   const toggleFavorite = (songId: string) => {
     if (!user) return;
-    const favs = user.favorites.includes(songId)
-      ? user.favorites.filter(id => id !== songId)
-      : [...user.favorites, songId];
-    updateUser({ ...user, favorites: favs });
+    const isFav = user.favorites.includes(songId);
+    const favorites = isFav ? user.favorites.filter(id => id !== songId) : [...user.favorites, songId];
+    setUser({ ...user, favorites }); // takoj v UI
+    updateDoc(doc(db, 'users', user.uid), {
+      favorites: isFav ? arrayRemove(songId) : arrayUnion(songId),
+    }).catch(err => console.error('Napaka pri shranjevanju priljubljene', err));
   };
 
-  const addToHistory = (songId: string, correctGaps: number, totalGaps: number) => {
+  const addToHistory = (songId: string, correctGaps: number, totalGaps: number, extra: Partial<ExerciseResult> = {}) => {
     if (!user) return;
-    const score = Math.round((correctGaps / totalGaps) * 100);
+    const score = totalGaps > 0 ? Math.round((correctGaps / totalGaps) * 100) : 0;
     const entry: HistoryEntry = {
       songId,
       score,
@@ -147,7 +274,22 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       totalGaps,
       date: new Date().toLocaleDateString(),
     };
-    updateUser({ ...user, history: [entry, ...user.history].slice(0, 20) });
+    setUser({ ...user, history: [entry, ...user.history].slice(0, HISTORY_LIMIT) });
+
+    addDoc(collection(db, 'attempts'), {
+      uid: user.uid,
+      songId,
+      mode: extra.mode ?? 'gap',
+      correct: correctGaps,
+      total: totalGaps,
+      score,
+      wrongWords: extra.wrongWords ?? [],
+      durationSec: extra.durationSec ?? 0,
+      createdAt: serverTimestamp(),
+    }).catch(err => console.error('Napaka pri shranjevanju poskusa', err));
+
+    updateDoc(doc(db, 'users', user.uid), { lastActivity: serverTimestamp() })
+      .catch(err => console.error(err));
   };
 
   return (

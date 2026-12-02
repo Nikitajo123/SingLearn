@@ -1,0 +1,75 @@
+import type { Timestamp } from 'firebase/firestore';
+
+/**
+ * Firestore podatkovni model (Član 1).
+ * Zbirke: users, songs, attempts, classes, vocab
+ */
+
+export type ExerciseMode = 'gap' | 'sing' | 'vocab';
+export type CefrLevel = 'A2' | 'B1' | 'B2';
+
+/** Skupni rezultat vaje – vsak učni način ga vrne (dogovor M2 s članoma 2 in 3). */
+export interface ExerciseResult {
+  mode: ExerciseMode;
+  correct: number;
+  total: number;
+  wrongWords: string[];
+  durationSec: number;
+}
+
+/** users/{uid} */
+export interface UserDoc {
+  uid: string;
+  nickname: string;            // vzdevek
+  email: string;
+  age: number | null;          // se zamenja z letnikom (naloga "Zmanjšati zbrane podatke")
+  nationality: string | null;  // se zamenja z jezikom pouka
+  targetLanguage: string | null;
+  level: CefrLevel | null;
+  classId: string | null;
+  xp: number;
+  streak: number;
+  lastActivity: Timestamp | null;
+  badges: string[];
+  favorites: string[];
+  createdAt: Timestamp;
+}
+
+/** songs/{songId} */
+export interface SongDoc {
+  id: string;
+  title: string;
+  artist: string;
+  language: string;
+  level: CefrLevel | null;
+  genre: string | null;
+  audioKey: string | null;     // ključ datoteke na Cloudflare R2
+  lyrics: { time: number; text: string }[];
+}
+
+/** attempts/{autoId} */
+export interface AttemptDoc extends ExerciseResult {
+  uid: string;
+  songId: string;
+  score: number;               // 0–100
+  createdAt: Timestamp;
+}
+
+/** classes/{classId} */
+export interface ClassDoc {
+  code: string;                // 6-mestna koda za pridružitev
+  teacherUid: string;
+  name: string;
+  weeklyChallenge: string | null;
+  createdAt: Timestamp;
+}
+
+/** vocab/{autoId} */
+export interface VocabDoc {
+  uid: string;
+  word: string;
+  translation: string | null;
+  songId: string;
+  box: number;                 // Leitnerjeva škatla 1–5
+  nextReview: Timestamp;
+}
