@@ -33,6 +33,7 @@ const AuthModal = ({ onClose }: Props) => {
   const [confirmPassword, setConfirmPassword] = useState('');
 
   const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
 
   const resetFields = () => {
     setUsername(''); setPassword(''); setEmail('');
@@ -40,20 +41,21 @@ const AuthModal = ({ onClose }: Props) => {
     setError('');
   };
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     setError('');
 
-    if (!username || !password) return setError('Izpolni vsa polja!');
-
     if (mode === 'login') {
-      const ok = login(username, password);
-      if (!ok) setError('Napačno uporabniško ime ali geslo!');
+      if (!email || !password) return setError('Izpolni vsa polja!');
+      setBusy(true);
+      const err = await login(email, password);
+      setBusy(false);
+      if (err) setError(err);
       else onClose();
       return;
     }
 
     // Register validations
-    if (!email || !age || !nationality || !confirmPassword)
+    if (!username || !password || !email || !age || !nationality || !confirmPassword)
       return setError('Izpolni vsa polja!');
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
       return setError('Vnesi veljaven e-poštni naslov!');
@@ -65,8 +67,10 @@ const AuthModal = ({ onClose }: Props) => {
     if (password.length < 6)
       return setError('Geslo mora imeti vsaj 6 znakov!');
 
-    const ok = register(username, password, email, ageNum, nationality);
-    if (!ok) setError('To uporabniško ime je že zasedeno!');
+    setBusy(true);
+    const err = await register(username, password, email, ageNum, nationality);
+    setBusy(false);
+    if (err) setError(err);
     else onClose();
   };
 
@@ -82,11 +86,20 @@ const AuthModal = ({ onClose }: Props) => {
 
         <div className="space-y-3">
           {/* Common fields */}
+          {mode === 'register' && (
+            <input
+              type="text"
+              placeholder="Uporabniško ime ..."
+              value={username}
+              onChange={e => { setUsername(e.target.value); setError(''); }}
+              className="w-full bevel-box-inset px-3 py-2 font-retro text-y2k-cyan bg-background focus:outline-none"
+            />
+          )}
           <input
-            type="text"
-            placeholder="Uporabniško ime ..."
-            value={username}
-            onChange={e => { setUsername(e.target.value); setError(''); }}
+            type="email"
+            placeholder="E-poštni naslov ..."
+            value={email}
+            onChange={e => { setEmail(e.target.value); setError(''); }}
             className="w-full bevel-box-inset px-3 py-2 font-retro text-y2k-cyan bg-background focus:outline-none"
           />
           <input
@@ -105,13 +118,6 @@ const AuthModal = ({ onClose }: Props) => {
                 placeholder="Ponovi geslo ..."
                 value={confirmPassword}
                 onChange={e => { setConfirmPassword(e.target.value); setError(''); }}
-                className="w-full bevel-box-inset px-3 py-2 font-retro text-y2k-cyan bg-background focus:outline-none"
-              />
-              <input
-                type="email"
-                placeholder="E-poštni naslov ..."
-                value={email}
-                onChange={e => { setEmail(e.target.value); setError(''); }}
                 className="w-full bevel-box-inset px-3 py-2 font-retro text-y2k-cyan bg-background focus:outline-none"
               />
               <input
@@ -142,9 +148,10 @@ const AuthModal = ({ onClose }: Props) => {
 
           <button
             onClick={handleSubmit}
+            disabled={busy}
             className="w-full bevel-box py-2 font-pixel text-[9px] text-y2k-lime hover:text-y2k-yellow transition-colors"
           >
-            {mode === 'login' ? '→ PRIJAVI SE' : '→ USTVARI RAČUN'}
+            {busy ? '...' : mode === 'login' ? '→ PRIJAVI SE' : '→ USTVARI RAČUN'}
           </button>
 
           <p className="font-retro text-center text-muted-foreground">

@@ -1,4 +1,13 @@
 import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import {
+  createUserWithEmailAndPassword,
+  signInWithEmailAndPassword,
+  signOut,
+  onAuthStateChanged,
+  updateProfile,
+} from 'firebase/auth';
+import { FirebaseError } from 'firebase/app';
+import { auth } from '@/lib/firebase';
 
 export interface HistoryEntry {
   songId: string;
@@ -9,6 +18,7 @@ export interface HistoryEntry {
 }
 
 export interface User {
+  uid: string;
   username: string;
   email: string;
   age: number;
@@ -17,58 +27,106 @@ export interface User {
   history: HistoryEntry[];
 }
 
+// Profile data (no password!) – temporary local layer until Firestore model (next task)
+type ProfileData = Omit<User, 'uid' | 'email' | 'username'>;
+
 interface AuthContextType {
   user: User | null;
-  login: (username: string, password: string) => boolean;
-  register: (username: string, password: string, email: string, age: number, nationality: string) => boolean;
-  logout: () => void;
+  loading: boolean;
+  login: (email: string, password: string) => Promise<string | null>;
+  register: (username: string, password: string, email: string, age: number, nationality: string) => Promise<string | null>;
+  logout: () => Promise<void>;
   toggleFavorite: (songId: string) => void;
   addToHistory: (songId: string, correctGaps: number, totalGaps: number) => void;
 }
 
 const AuthContext = createContext<AuthContextType | null>(null);
 
+const profileKey = (uid: string) => `profile-${uid}`;
+
+const loadProfile = (uid: string): ProfileData => {
+  const saved = localStorage.getItem(profileKey(uid));
+  return saved
+    ? JSON.parse(saved)
+    : { age: 0, nationality: '', favorites: [], history: [] };
+};
+
+const saveProfile = (uid: string, data: ProfileData) =>
+  localStorage.setItem(profileKey(uid), JSON.stringify(data));
+
+const errorMessage = (err: unknown): string => {
+  const code = err instanceof FirebaseError ? err.code : '';
+  switch (code) {
+    case 'auth/email-already-in-use': return 'Ta e-poštni naslov je že registriran!';
+    case 'auth/invalid-email': return 'Vnesi veljaven e-poštni naslov!';
+    case 'auth/weak-password': return 'Geslo mora imeti vsaj 6 znakov!';
+    case 'auth/invalid-credential':
+    case 'auth/wrong-password':
+    case 'auth/user-not-found': return 'Napačen e-poštni naslov ali geslo!';
+    case 'auth/too-many-requests': return 'Preveč poskusov, poskusi kasneje.';
+    case 'auth/network-request-failed': return 'Ni povezave z internetom.';
+    default: return 'Prišlo je do napake. Poskusi znova.';
+  }
+};
+
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
-  const [user, setUser] = useState<User | null>(() => {
-    const saved = localStorage.getItem('current-user');
-    return saved ? JSON.parse(saved) : null;
-  });
+  const [user, setUser] = useState<User | null>(null);
+  const [loading, setLoading] = useState(true);
 
+  // Remove old insecure data (plain-text passwords) from previous version
   useEffect(() => {
-    if (user) localStorage.setItem('current-user', JSON.stringify(user));
-    else localStorage.removeItem('current-user');
-  }, [user]);
+    localStorage.removeItem('users');
+    localStorage.removeItem('current-user');
+  }, []);
 
-  const getUsers = () => JSON.parse(localStorage.getItem('users') || '{}');
-  const saveUsers = (users: Record<string, { password: string; data: User }>) =>
-    localStorage.setItem('users', JSON.stringify(users));
+  // Firebase keeps the session; restore user on page reload
+  useEffect(() => {
+    const unsub = onAuthStateChanged(auth, fbUser => {
+      if (fbUser) {
+        setUser({
+          uid: fbUser.uid,
+          email: fbUser.email ?? '',
+          username: fbUser.displayName ?? fbUser.email?.split('@')[0] ?? '',
+          ...loadProfile(fbUser.uid),
+        });
+      } else {
+        setUser(null);
+      }
+      setLoading(false);
+    });
+    return unsub;
+  }, []);
 
-  const register = (username: string, password: string, email: string, age: number, nationality: string) => {
-    const users = getUsers();
-    if (users[username]) return false;
-    const newUser: User = { username, email, age, nationality, favorites: [], history: [] };
-    users[username] = { password, data: newUser };
-    saveUsers(users);
-    setUser(newUser);
-    return true;
+  const register = async (username: string, password: string, email: string, age: number, nationality: string) => {
+    try {
+      const cred = await createUserWithEmailAndPassword(auth, email, password);
+      await updateProfile(cred.user, { displayName: username });
+      const profile: ProfileData = { age, nationality, favorites: [], history: [] };
+      saveProfile(cred.user.uid, profile);
+      setUser({ uid: cred.user.uid, email, username, ...profile });
+      return null;
+    } catch (err) {
+      return errorMessage(err);
+    }
   };
 
-  const login = (username: string, password: string) => {
-    const users = getUsers();
-    if (!users[username] || users[username].password !== password) return false;
-    setUser(users[username].data);
-    return true;
+  const login = async (email: string, password: string) => {
+    try {
+      await signInWithEmailAndPassword(auth, email, password);
+      return null; // onAuthStateChanged sets the user
+    } catch (err) {
+      return errorMessage(err);
+    }
   };
 
-  const logout = () => setUser(null);
+  const logout = async () => {
+    await signOut(auth);
+  };
 
   const updateUser = (updated: User) => {
     setUser(updated);
-    const users = getUsers();
-    if (users[updated.username]) {
-      users[updated.username].data = updated;
-      saveUsers(users);
-    }
+    const { uid, email, username, ...profile } = updated;
+    saveProfile(uid, profile);
   };
 
   const toggleFavorite = (songId: string) => {
@@ -93,7 +151,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   };
 
   return (
-    <AuthContext.Provider value={{ user, login, register, logout, toggleFavorite, addToHistory }}>
+    <AuthContext.Provider value={{ user, loading, login, register, logout, toggleFavorite, addToHistory }}>
       {children}
     </AuthContext.Provider>
   );

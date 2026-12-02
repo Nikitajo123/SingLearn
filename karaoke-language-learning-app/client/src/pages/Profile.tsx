@@ -6,12 +6,14 @@ import Y2KHeader from '@/components/Y2KHeader';
 import Y2KFooter from '@/components/Y2KFooter';
 
 const Profile = () => {
-  const { user, logout, toggleFavorite } = useAuth();
+  const { user, loading, logout, toggleFavorite } = useAuth();
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState<'favorites' | 'history'>('favorites');
   const [sliding, setSliding] = useState(false);
   const [slideDir, setSlideDir] = useState<'left' | 'right'>('left');
   const contentRef = useRef<HTMLDivElement>(null);
+
+  if (loading) return null;
 
   if (!user) { navigate('/'); return null; }
 
