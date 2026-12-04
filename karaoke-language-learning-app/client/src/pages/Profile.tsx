@@ -1,12 +1,13 @@
 import { useState, useRef } from 'react';
 import { useAuth } from '@/context/AuthContext';
-import { songs } from '@/data/songs';
+import { useSongs } from '@/context/SongsContext';
 import { Link, useNavigate } from 'react-router-dom';
 import Y2KHeader from '@/components/Y2KHeader';
 import Y2KFooter from '@/components/Y2KFooter';
 
 const Profile = () => {
   const { user, loading, logout, toggleFavorite } = useAuth();
+  const { songs } = useSongs();
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState<'favorites' | 'history'>('favorites');
   const [sliding, setSliding] = useState(false);
@@ -14,7 +15,6 @@ const Profile = () => {
   const contentRef = useRef<HTMLDivElement>(null);
 
   if (loading) return null;
-
   if (!user) { navigate('/'); return null; }
 
   const favoriteSongs = songs.filter(s => user.favorites.includes(s.id));

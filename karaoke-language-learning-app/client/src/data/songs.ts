@@ -1,4 +1,3 @@
-import { S } from "vitest/dist/chunks/config.d.D2ROskhv.js";
 
 export interface Song {
   id: string;
@@ -15,6 +14,7 @@ export interface Song {
   ageRange?: string;
   lyricsSource?: string;
   lyricsLicense?: string;
+  level?: 'A2' | 'B1' | 'B2'; // raven CEFR
 }
 
 export interface LyricLine {

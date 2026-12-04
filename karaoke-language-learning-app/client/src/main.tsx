@@ -2,12 +2,15 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App';
 import { AuthProvider } from '@/context/AuthContext';
+import { SongsProvider } from '@/context/SongsContext';
 import './index.css';
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <AuthProvider>
-      <App />
+      <SongsProvider>
+        <App />
+      </SongsProvider>
     </AuthProvider>
   </React.StrictMode>
 );

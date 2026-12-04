@@ -1,23 +1,10 @@
 import { useState, useMemo, useRef, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { songs } from '@/data/songs';
+import { useSongs } from '@/context/SongsContext';
+import { useAudioUrl } from '@/hooks/use-audio-url';
 import { useAuth } from '@/context/AuthContext';
 import Y2KHeader from '@/components/Y2KHeader';
 import Y2KFooter from '@/components/Y2KFooter';
-import dieWithASmile from '@/assets/audio/die-with-a-smile.mp3';
-import despacito from '@/assets/audio/despacito.mp3';
-import tryEverything from '@/assets/audio/tryEverything.mp3'
-import happy from '@/assets/audio/happy.mp3'
-import hallOfFame from '@/assets/audio/hallOfFame.mp3'
-
-const audioMap: Record<string, string> = {
-  'die-with-a-smile': dieWithASmile,
-  'despacito': despacito,
-  'try-everything': tryEverything,
-  'happy-pharrell-williams': happy,
-  'hall-of-fame': hallOfFame
-
-};
 
 function getGapWords(text: string): { words: string[]; gapIndices: number[] } {
   const words = text.split(/\s+/);
@@ -29,7 +16,9 @@ function getGapWords(text: string): { words: string[]; gapIndices: number[] } {
 
 const GapMode = () => {
   const { songId } = useParams();
+  const { songs } = useSongs();
   const song = songs.find(s => s.id === songId);
+  const { url: audioUrl } = useAudioUrl(songId);
   const { user, addToHistory, toggleFavorite } = useAuth();
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [submitted, setSubmitted] = useState(false);
@@ -239,7 +228,7 @@ const GapMode = () => {
           {/* Audio player (sticky) */}
           <div className="sticky top-2 z-30 bevel-box p-3 mb-4 flex items-center gap-3 flex-wrap bg-background/95 backdrop-blur-sm shadow-[0_4px_12px_rgba(0,0,0,0.25)]">
             <span className="font-pixel text-[9px] text-y2k-yellow">🎵 PREDVAJANJE:</span>
-            <audio ref={audioRef} controls className="flex-1 h-8 min-w-[160px]" src={audioMap[song.id] ?? ''}>
+            <audio ref={audioRef} controls className="flex-1 h-8 min-w-[160px]" src={audioUrl}>
               Tvoj brskalnik ne podpira predvajanja zvoka.
             </audio>
             <button

@@ -1,5 +1,6 @@
 import { useState, useMemo, useEffect, useRef } from 'react';
-import { songs, LANGUAGES } from '@/data/songs';
+import { LANGUAGES } from '@/data/songs';
+import { useSongs } from '@/context/SongsContext';
 import type { Song } from '@/data/songs';
 import SongCard from '@/components/SongCard';
 import Y2KHeader from '@/components/Y2KHeader';
@@ -46,6 +47,7 @@ const getSongGroupName = (song: Song): string => {
 };
 
 const Index = () => {
+  const { songs } = useSongs();
   const [search, setSearch] = useState('');
   const [langFilter, setLangFilter] = useState('all');
   const [recommendations, setRecommendations] = useState<string[]>([]);

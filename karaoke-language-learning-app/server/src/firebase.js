@@ -1,39 +1,13 @@
-import { initializeApp } from "firebase/app";
-import { getFirestore, collection, addDoc, getDocs} from 'firebase/firestore/lite';
 import "dotenv/config";
-// TODO: Add SDKs for Firebase products that you want to use
-// https://firebase.google.com/docs/web/setup#available-libraries
+import { readFileSync } from "node:fs";
+import { initializeApp, cert } from "firebase-admin/app";
+import { getFirestore } from "firebase-admin/firestore";
 
-// Your web app's Firebase configuration
-// For Firebase JS SDK v7.20.0 and later, measurementId is optional
-const firebaseConfig = {
-  apiKey: process.env.FIREBASE_API_KEY,
-  authDomain: "karaokelingo.firebaseapp.com",
-  projectId: "karaokelingo",
-  storageBucket: "karaokelingo.firebasestorage.app",
-  messagingSenderId: "91242052944",
-  appId: "1:91242052944:web:72d402ed87020a308a0055",
-  measurementId: "G-N6WEDSYW1P"
-};
+// Servisni račun: Firebase konzola → Project settings → Service accounts → Generate new private key
+const serviceAccount = JSON.parse(
+  readFileSync(process.env.FIREBASE_SERVICE_ACCOUNT || "./serviceAccount.json", "utf8")
+);
 
-// Initialize Firebase
-const app = initializeApp(firebaseConfig);
-// Get the Firestore instance
-const db = getFirestore(app);
+const app = initializeApp({ credential: cert(serviceAccount) });
 
-const usersCollection = collection(db, "users");
-
-// Add a user
-//await addDoc(usersCollection, {
-//  name: "Alice",
-//  email: "alice@example.com",
-//});
-
-// Get a list of users
-const querySnapshot = await getDocs(usersCollection);
-querySnapshot.forEach((doc) => {
-  console.log(doc.id, ": ", doc.data());
-})
-
-
-
+export const db = getFirestore(app);

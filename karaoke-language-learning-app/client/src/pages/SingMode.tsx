@@ -1,25 +1,15 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { songs } from '@/data/songs';
+import { useSongs } from '@/context/SongsContext';
+import { useAudioUrl } from '@/hooks/use-audio-url';
 import Y2KHeader from '@/components/Y2KHeader';
 import Y2KFooter from '@/components/Y2KFooter';
-import dieWithASmile from '@/assets/audio/die-with-a-smile.mp3';
-import despacito from '@/assets/audio/despacito.mp3';
-import happy from '@/assets/audio/happy.mp3';
-import hallOfFame from '@/assets/audio/hallOfFame.mp3';
-import tryEverything from '@/assets/audio/tryEverything.mp3'
-
-const audioMap: Record<string, string> = {
-  'die-with-a-smile': dieWithASmile,
-  'despacito': despacito,
-  'happy-pharrell-williams': happy,
-  'hall-of-fame': hallOfFame,
-  'try-everything': tryEverything
-};
 
 const SingMode = () => {
   const { songId } = useParams();
+  const { songs } = useSongs();
   const song = songs.find(s => s.id === songId);
+  const { url: audioUrl } = useAudioUrl(songId);
   const [currentLine, setCurrentLine] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
   const [isListening, setIsListening] = useState(false);
@@ -316,7 +306,7 @@ const SingMode = () => {
                 ref={audioRef}
                 controls
                 className="flex-1 h-8"
-                src={audioMap[song.id] ?? song.audioUrl ?? ''}
+                src={audioUrl}
             >
               Tvoj brskalnik ne podpira predvajanja zvoka.
             </audio>
