@@ -26,7 +26,8 @@ export interface UserDoc {
   nationality: string | null;  // se zamenja z jezikom pouka
   targetLanguage: string | null;
   level: CefrLevel | null;
-  classId: string | null;
+  classId: string | null;      // razred, v katerega je dijak včlanjen
+  role: 'student' | 'teacher';
   xp: number;
   streak: number;
   lastActivity: Timestamp | null;
@@ -50,6 +51,7 @@ export interface SongDoc {
 /** attempts/{autoId} */
 export interface AttemptDoc extends ExerciseResult {
   uid: string;
+  classId: string | null;      // razred dijaka ob poskusu (za pregled učitelja)
   songId: string;
   score: number;               // 0–100
   createdAt: Timestamp;

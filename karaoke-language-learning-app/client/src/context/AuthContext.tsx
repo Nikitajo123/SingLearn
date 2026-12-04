@@ -45,6 +45,7 @@ export interface User {
   nationality: string;
   favorites: string[];
   history: HistoryEntry[];
+  classId: string | null;
 }
 
 interface AuthContextType {
@@ -56,6 +57,7 @@ interface AuthContextType {
   logout: () => Promise<void>;
   toggleFavorite: (songId: string) => void;
   addToHistory: (songId: string, correctGaps: number, totalGaps: number, extra?: Partial<ExerciseResult>) => void;
+  setClassId: (classId: string | null) => void;
 }
 
 const AuthContext = createContext<AuthContextType | null>(null);
@@ -111,6 +113,7 @@ const migrateLegacy = async (uid: string, data: LegacyData) => {
     const parsed = new Date(h.date);
     batch.set(doc(collection(db, 'attempts')), {
       uid,
+      classId: null,
       songId: h.songId,
       mode: 'gap',
       correct: h.correctGaps,
@@ -136,6 +139,7 @@ const createUserDoc = async (fbUser: FirebaseUser, username: string, age: number
     targetLanguage: null,
     level: null,
     classId: null,
+    role: 'student',
     xp: 0,
     streak: 0,
     lastActivity: null,
@@ -182,6 +186,7 @@ const loadUser = async (fbUser: FirebaseUser): Promise<User> => {
     nationality: data.nationality ?? '',
     favorites: data.favorites ?? [],
     history: await loadHistory(fbUser.uid),
+    classId: data.classId ?? null,
   };
 };
 
@@ -293,6 +298,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
     addDoc(collection(db, 'attempts'), {
       uid: user.uid,
+      classId: user.classId, // učitelj razreda lahko bere poskuse svojih dijakov
       songId,
       mode: extra.mode ?? 'gap',
       correct: correctGaps,
@@ -307,8 +313,12 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       .catch(err => console.error(err));
   };
 
+  const setClassId = (classId: string | null) => {
+    setUser(prev => (prev ? { ...prev, classId } : prev));
+  };
+
   return (
-    <AuthContext.Provider value={{ user, loading, login, loginWithGoogle, register, logout, toggleFavorite, addToHistory }}>
+    <AuthContext.Provider value={{ user, loading, login, loginWithGoogle, register, logout, toggleFavorite, addToHistory, setClassId }}>
       {children}
     </AuthContext.Provider>
   );

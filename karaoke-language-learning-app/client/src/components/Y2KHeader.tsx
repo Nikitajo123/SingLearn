@@ -63,6 +63,11 @@ const Y2KHeader = () => {
             <Link to="/" className="bevel-box px-4 py-2 text-y2k-purple hover:text-y2k-lime no-underline text-sm font-pixel transition-colors">
               🏠 Domov
             </Link>
+            {user && (
+              <Link to="/class" className="bevel-box px-4 py-2 text-y2k-cyan hover:text-y2k-lime no-underline text-sm font-pixel transition-colors">
+                🏫 Razred
+              </Link>
+            )}
           </nav>
         </div>
 

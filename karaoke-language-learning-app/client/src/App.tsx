@@ -8,6 +8,7 @@ import SingMode from "./pages/SingMode.tsx";
 import GapMode from "./pages/GapMode.tsx";
 import NotFound from "./pages/NotFound.tsx";
 import Profile from '@/pages/Profile';
+import Classroom from '@/pages/Classroom';
 
 const queryClient = new QueryClient();
 
@@ -21,8 +22,9 @@ const App = () => (
           <Route path="/" element={<Index />} />
           <Route path="/sing/:songId" element={<SingMode />} />
           <Route path="/gaps/:songId" element={<GapMode />} />
-          <Route path="*" element={<NotFound />} />
           <Route path="/profile" element={<Profile />} />
+          <Route path="/class" element={<Classroom />} />
+          <Route path="*" element={<NotFound />} />
         </Routes>
       </BrowserRouter>
     </TooltipProvider>
