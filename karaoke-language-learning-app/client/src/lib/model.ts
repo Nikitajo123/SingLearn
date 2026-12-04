@@ -7,6 +7,10 @@ import type { Timestamp } from 'firebase/firestore';
 
 export type ExerciseMode = 'gap' | 'sing' | 'vocab';
 export type CefrLevel = 'A2' | 'B1' | 'B2';
+/** letnik srednje šole */
+export type Grade = 1 | 2 | 3 | 4;
+/** cilj učenja, izbran v uvodnem vprašalniku */
+export type LearningGoal = 'matura' | 'ocena' | 'zabava';
 
 /** Skupni rezultat vaje – vsak učni način ga vrne (dogovor M2 s članoma 2 in 3). */
 export interface ExerciseResult {
@@ -26,6 +30,8 @@ export interface UserDoc {
   nationality: string | null;  // se zamenja z jezikom pouka
   targetLanguage: string | null;
   level: CefrLevel | null;
+  grade: Grade | null;         // letnik 1–4 (uvodni vprašalnik, član 3)
+  goal: LearningGoal | null;   // matura / ocena / zabava
   classId: string | null;      // razred, v katerega je dijak včlanjen
   role: 'student' | 'teacher';
   xp: number;

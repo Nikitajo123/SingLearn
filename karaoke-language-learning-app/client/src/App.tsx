@@ -10,6 +10,7 @@ import GapMode from "./pages/GapMode.tsx";
 import NotFound from "./pages/NotFound.tsx";
 import Profile from '@/pages/Profile';
 import Classroom from '@/pages/Classroom';
+import OnboardingGate from '@/components/OnboardingGate';
 
 const queryClient = new QueryClient();
 
@@ -20,6 +21,7 @@ const App = () => (
       <Toaster />
       <Sonner />
       <BrowserRouter>
+        <OnboardingGate />
         <Routes>
           <Route path="/" element={<Index />} />
           <Route path="/sing/:songId" element={<SingMode />} />

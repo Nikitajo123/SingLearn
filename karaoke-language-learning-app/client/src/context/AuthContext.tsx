@@ -30,6 +30,7 @@ import { auth, db } from '@/lib/firebase';
 import { toast } from 'sonner';
 import type { UserDoc, AttemptDoc, ExerciseResult } from '@/lib/model';
 import { applyResult, BADGES, type AttemptRecord, type Difficulty } from '@/lib/gamification';
+import type { LearnerProfile } from '@/lib/learnerProfile';
 
 export interface HistoryEntry {
   songId: string;
@@ -39,7 +40,7 @@ export interface HistoryEntry {
   correctGaps: number;
 }
 
-export interface User {
+export interface User extends LearnerProfile {
   uid: string;
   username: string;
   email: string;
@@ -48,6 +49,7 @@ export interface User {
   favorites: string[];
   history: HistoryEntry[];
   classId: string | null;
+  role: 'student' | 'teacher';
   // gamifikacija (član 3)
   xp: number;
   streak: number;
@@ -70,6 +72,8 @@ interface AuthContextType {
   toggleFavorite: (songId: string) => void;
   addToHistory: (songId: string, correctGaps: number, totalGaps: number, extra?: ExtraResult) => void;
   setClassId: (classId: string | null) => void;
+  /** Shrani učni profil iz uvodnega vprašalnika (jezik, raven, letnik, cilj). */
+  updateLearnerProfile: (profile: LearnerProfile) => Promise<boolean>;
 }
 
 const AuthContext = createContext<AuthContextType | null>(null);
@@ -150,6 +154,8 @@ const createUserDoc = async (fbUser: FirebaseUser, username: string, age: number
     nationality,
     targetLanguage: null,
     level: null,
+    grade: null,
+    goal: null,
     classId: null,
     role: 'student',
     xp: 0,
@@ -212,6 +218,11 @@ const loadUser = async (fbUser: FirebaseUser): Promise<User> => {
     favorites: data.favorites ?? [],
     history,
     classId: data.classId ?? null,
+    role: data.role ?? 'student',
+    targetLanguage: data.targetLanguage ?? null,
+    level: data.level ?? null,
+    grade: data.grade ?? null,
+    goal: data.goal ?? null,
     xp: data.xp ?? 0,
     streak: data.streak ?? 0,
     lastActivity: data.lastActivity?.toDate() ?? null,
@@ -396,8 +407,20 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     setUser(prev => (prev ? { ...prev, classId } : prev));
   };
 
+  const updateLearnerProfile = async (profile: LearnerProfile) => {
+    if (!user) return false;
+    try {
+      await updateDoc(doc(db, 'users', user.uid), { ...profile });
+      setUser(prev => (prev ? { ...prev, ...profile } : prev));
+      return true;
+    } catch (err) {
+      console.error('Napaka pri shranjevanju učnega profila', err);
+      return false;
+    }
+  };
+
   return (
-    <AuthContext.Provider value={{ user, loading, login, loginWithGoogle, register, logout, toggleFavorite, addToHistory, setClassId }}>
+    <AuthContext.Provider value={{ user, loading, login, loginWithGoogle, register, logout, toggleFavorite, addToHistory, setClassId, updateLearnerProfile }}>
       {children}
     </AuthContext.Provider>
   );

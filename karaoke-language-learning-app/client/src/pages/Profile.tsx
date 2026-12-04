@@ -9,6 +9,9 @@ import {
 import Y2KHeader from '@/components/Y2KHeader';
 import Y2KFooter from '@/components/Y2KFooter';
 import { BADGES, displayedStreak, levelFromXp, weakWords, weeklyProgress } from '@/lib/gamification';
+import { describeProfile, needsOnboarding } from '@/lib/learnerProfile';
+import { LANGUAGES } from '@/data/songs';
+import Onboarding from '@/components/Onboarding';
 
 const BADGE_ICONS: Record<string, LucideIcon> = {
   Music, Sparkles, Flame, CalendarCheck, Compass, Mic, Trophy, Star,
@@ -22,6 +25,7 @@ const Profile = () => {
   const [sliding, setSliding] = useState(false);
   const [slideDir, setSlideDir] = useState<'left' | 'right'>('left');
   const contentRef = useRef<HTMLDivElement>(null);
+  const [editingProfile, setEditingProfile] = useState(false);
 
   const stats = useMemo(() => {
     if (!user) return null;
@@ -68,8 +72,18 @@ const Profile = () => {
             <div>
               <h2 className="font-pixel text-sm text-y2k-yellow">👾 {user.username}</h2>
               <p className="font-retro text-y2k-cyan mt-1">{user.email}</p>
-              <p className="font-retro text-muted-foreground text-sm">
-                {user.nationality} · {user.age} let
+              <p className="text-muted-foreground text-sm">
+                {needsOnboarding(user)
+                  ? 'Učni profil še ni izpolnjen.'
+                  : describeProfile(user, code => LANGUAGES.find(l => l.code === code)?.name ?? code)}
+                {' '}
+                <button
+                  type="button"
+                  onClick={() => setEditingProfile(true)}
+                  className="text-y2k-purple font-semibold underline underline-offset-2 min-h-0"
+                >
+                  {needsOnboarding(user) ? 'Izpolni' : 'Uredi'}
+                </button>
               </p>
               <p className="font-retro text-sm mt-1">
                 <span className="text-y2k-lime">{user.history.length}</span>
@@ -303,6 +317,7 @@ const Profile = () => {
         </Link>
       </main>
       <Y2KFooter />
+      {editingProfile && <Onboarding onClose={() => setEditingProfile(false)} />}
     </div>
   );
 };
