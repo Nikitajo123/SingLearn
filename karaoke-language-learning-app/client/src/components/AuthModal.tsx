@@ -19,7 +19,7 @@ const NATIONALITIES = [
 interface Props { onClose: () => void; }
 
 const AuthModal = ({ onClose }: Props) => {
-  const { login, register } = useAuth();
+  const { login, loginWithGoogle, register } = useAuth();
   const [mode, setMode] = useState<'login' | 'register'>('login');
 
   // Login fields
@@ -72,6 +72,15 @@ const AuthModal = ({ onClose }: Props) => {
     setBusy(false);
     if (err) setError(err);
     else onClose();
+  };
+
+  const handleGoogle = async () => {
+    setError('');
+    setBusy(true);
+    const err = await loginWithGoogle();
+    setBusy(false);
+    if (err === null) onClose();
+    else if (err) setError(err);
   };
 
   return (
@@ -152,6 +161,14 @@ const AuthModal = ({ onClose }: Props) => {
             className="w-full bevel-box py-2 font-pixel text-[9px] text-y2k-lime hover:text-y2k-yellow transition-colors"
           >
             {busy ? '...' : mode === 'login' ? '→ PRIJAVI SE' : '→ USTVARI RAČUN'}
+          </button>
+
+          <button
+            onClick={handleGoogle}
+            disabled={busy}
+            className="w-full bevel-box py-2 font-pixel text-[9px] text-y2k-cyan hover:text-y2k-yellow transition-colors"
+          >
+            G → NADALJUJ Z GOOGLE
           </button>
 
           <p className="font-retro text-center text-muted-foreground">

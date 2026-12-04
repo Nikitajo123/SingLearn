@@ -5,6 +5,8 @@ import {
   signOut,
   onAuthStateChanged,
   updateProfile,
+  signInWithPopup,
+  GoogleAuthProvider,
   User as FirebaseUser,
 } from 'firebase/auth';
 import {
@@ -49,6 +51,7 @@ interface AuthContextType {
   user: User | null;
   loading: boolean;
   login: (email: string, password: string) => Promise<string | null>;
+  loginWithGoogle: () => Promise<string | null>;
   register: (username: string, password: string, email: string, age: number, nationality: string) => Promise<string | null>;
   logout: () => Promise<void>;
   toggleFavorite: (songId: string) => void;
@@ -250,6 +253,18 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     }
   };
 
+  const loginWithGoogle = async () => {
+    try {
+      await signInWithPopup(auth, new GoogleAuthProvider());
+      return null; // onAuthStateChanged naloži uporabnika (ob prvi prijavi ustvari users/{uid})
+    } catch (err) {
+      if (err instanceof FirebaseError && err.code === 'auth/popup-closed-by-user') return ''; // uporabnik zaprl okno
+      if (err instanceof FirebaseError && err.code === 'auth/account-exists-with-different-credential')
+        return 'Ta e-poštni naslov je že registriran z geslom.';
+      return errorMessage(err);
+    }
+  };
+
   const logout = async () => {
     await signOut(auth);
   };
@@ -293,7 +308,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, register, logout, toggleFavorite, addToHistory }}>
+    <AuthContext.Provider value={{ user, loading, login, loginWithGoogle, register, logout, toggleFavorite, addToHistory }}>
       {children}
     </AuthContext.Provider>
   );
