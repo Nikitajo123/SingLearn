@@ -22,7 +22,7 @@ const Y2KHeader = () => {
 
   return (
     <header className="px-3 pt-3 sm:px-6">
-      <div className="bevel-box px-3 py-2 sm:px-5 star-bg max-w-6xl mx-auto flex items-center justify-between gap-3">
+      <div className="bevel-box px-3 py-2 sm:px-5 max-w-6xl mx-auto flex items-center justify-between gap-3">
         <Link to="/" className="flex items-center gap-2 no-underline min-w-0" aria-label="SingLearn, domov">
           <span className="grid place-items-center h-10 w-10 rounded-xl y2k-gradient text-background shrink-0" aria-hidden>
             <Mic className="h-5 w-5" />

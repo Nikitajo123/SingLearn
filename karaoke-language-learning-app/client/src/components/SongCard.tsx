@@ -1,22 +1,11 @@
 import { Link } from 'react-router-dom';
 import { Song } from '@/data/songs';
+import { isLevelEstimated, songLevel } from '@/lib/recommend';
 
 interface SongCardProps {
   song: Song;
   onSelect?: (song: Song) => void;
 }
-
-const difficultyColors: Record<string, string> = {
-  easy: 'text-emerald-700',
-  medium: 'text-amber-700',
-  hard: 'text-rose-700',
-};
-
-const difficultyStars: Record<string, string> = {
-  easy: '★☆☆',
-  medium: '★★☆',
-  hard: '★★★',
-};
 
 const SongCard = ({ song, onSelect }: SongCardProps) => {
   const handleClick = () => {
@@ -43,26 +32,29 @@ const SongCard = ({ song, onSelect }: SongCardProps) => {
           </div>
           <p className="text-sm font-retro text-muted-foreground">{song.artist}</p>
           <div className="flex items-center gap-3 mt-3 text-xs font-retro">
-            <span className="rounded-full bg-muted px-2 py-1 text-muted-foreground">{song.genre}</span>
-            <span className={difficultyColors[song.difficulty]}>
-              {difficultyStars[song.difficulty]} {song.difficulty.toUpperCase()}
+            <span
+              className="rounded-full border-2 border-y2k-purple px-2 py-0.5 font-semibold text-y2k-purple"
+              title={isLevelEstimated(song) ? 'Raven je ocenjena iz težavnosti pesmi' : 'Raven CEFR'}
+            >
+              {isLevelEstimated(song) ? '≈ ' : ''}{songLevel(song)}
             </span>
+            <span className="rounded-full bg-muted px-2 py-1 text-muted-foreground">{song.genre}</span>
           </div>
         </div>
         <div className="flex flex-col gap-1">
           <Link
             to={`/sing/${song.id}`}
-            className="bevel-box px-3 py-2 text-xs font-pixel text-emerald-700 hover:text-y2k-purple no-underline text-center transition-colors"
+            className="bevel-box px-3 py-2 text-xs font-pixel text-y2k-lime hover:text-y2k-purple no-underline text-center transition-colors"
             onClick={(e) => { e.stopPropagation(); handleClick(); }}
           >
-            🎤 Sing
+            🎤 Zapoj
           </Link>
           <Link
             to={`/gaps/${song.id}`}
-            className="bevel-box px-3 py-2 text-xs font-pixel text-sky-700 hover:text-y2k-purple no-underline text-center transition-colors"
+            className="bevel-box px-3 py-2 text-xs font-pixel text-y2k-cyan hover:text-y2k-purple no-underline text-center transition-colors"
             onClick={(e) => { e.stopPropagation(); handleClick(); }}
           >
-            ✏️ Words
+            ✏️ Vrzeli
           </Link>
         </div>
       </div>
