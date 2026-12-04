@@ -1,9 +1,18 @@
-import { useState, useRef } from 'react';
+import { useState, useRef, useMemo } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { useSongs } from '@/context/SongsContext';
 import { Link, useNavigate } from 'react-router-dom';
+import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import {
+  CalendarCheck, Compass, Flame, Lock, Mic, Music, Sparkles, Star, Trophy, type LucideIcon,
+} from 'lucide-react';
 import Y2KHeader from '@/components/Y2KHeader';
 import Y2KFooter from '@/components/Y2KFooter';
+import { BADGES, displayedStreak, levelFromXp, weakWords, weeklyProgress } from '@/lib/gamification';
+
+const BADGE_ICONS: Record<string, LucideIcon> = {
+  Music, Sparkles, Flame, CalendarCheck, Compass, Mic, Trophy, Star,
+};
 
 const Profile = () => {
   const { user, loading, logout, toggleFavorite } = useAuth();
@@ -14,8 +23,24 @@ const Profile = () => {
   const [slideDir, setSlideDir] = useState<'left' | 'right'>('left');
   const contentRef = useRef<HTMLDivElement>(null);
 
+  const stats = useMemo(() => {
+    if (!user) return null;
+    const now = new Date();
+    return {
+      level: levelFromXp(user.xp),
+      streak: displayedStreak(user.streak, user.lastActivity, now),
+      weeks: weeklyProgress(user.attempts, now, 8),
+      weak: weakWords(user.attempts, 10),
+    };
+  }, [user]);
+
   if (loading) return null;
-  if (!user) { navigate('/'); return null; }
+  if (!user || !stats) { navigate('/'); return null; }
+
+  const { level, streak, weeks, weak } = stats;
+  const earned = new Set(user.badges);
+  const weekXp = weeks[weeks.length - 1].xp;
+  const hasWeeklyData = weeks.some(w => w.exercises > 0);
 
   const favoriteSongs = songs.filter(s => user.favorites.includes(s.id));
 
@@ -61,6 +86,122 @@ const Profile = () => {
             </button>
           </div>
         </div>
+
+        {/* Raven, niz, XP */}
+        <section className="grid grid-cols-1 sm:grid-cols-3 gap-3" aria-label="Napredek">
+          <div className="bevel-box p-4 sm:col-span-1">
+            <div className="flex items-baseline justify-between">
+              <h3 className="font-pixel text-[10px] text-y2k-purple">RAVEN</h3>
+              <span className="font-pixel text-lg text-y2k-purple">{level.level}</span>
+            </div>
+            <div
+              className="mt-3 h-3 w-full bevel-box-inset overflow-hidden"
+              role="progressbar"
+              aria-valuemin={0}
+              aria-valuemax={level.xpForNext}
+              aria-valuenow={level.xpIntoLevel}
+              aria-label={`Napredek do ravni ${level.level + 1}`}
+            >
+              <div className="h-full bg-y2k-purple transition-all" style={{ width: `${Math.round(level.progress * 100)}%` }} />
+            </div>
+            <p className="text-sm text-muted-foreground mt-2">
+              {level.xpIntoLevel} / {level.xpForNext} XP do ravni {level.level + 1}
+            </p>
+          </div>
+
+          <div className="bevel-box p-4 flex items-center gap-3">
+            <Flame
+              className={`h-8 w-8 shrink-0 ${streak > 0 ? 'text-y2k-orange' : 'text-muted-foreground'}`}
+              aria-hidden
+            />
+            <div>
+              <h3 className="font-pixel text-[10px] text-y2k-orange">NIZ</h3>
+              <p className="text-2xl font-semibold leading-tight">
+                {streak} {streak === 1 ? 'dan' : streak === 2 ? 'dneva' : streak <= 4 && streak > 0 ? 'dnevi' : 'dni'}
+              </p>
+              <p className="text-sm text-muted-foreground">
+                {streak > 0 ? 'Vadi tudi jutri, da ga ohraniš.' : 'Opravi vajo in začni nov niz.'}
+              </p>
+            </div>
+          </div>
+
+          <div className="bevel-box p-4">
+            <h3 className="font-pixel text-[10px] text-y2k-lime">XP</h3>
+            <p className="text-2xl font-semibold leading-tight mt-1">{user.xp}</p>
+            <p className="text-sm text-muted-foreground">+{weekXp} ta teden</p>
+          </div>
+        </section>
+
+        {/* Graf napredka po tednih */}
+        <section className="bevel-box p-4" aria-labelledby="weekly-heading">
+          <h3 id="weekly-heading" className="font-pixel text-[10px] text-y2k-cyan mb-3">NAPREDEK PO TEDNIH</h3>
+          {hasWeeklyData ? (
+            <div className="h-48 w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={weeks} margin={{ top: 4, right: 4, bottom: 0, left: -20 }}>
+                  <CartesianGrid vertical={false} stroke="hsl(var(--border))" />
+                  <XAxis dataKey="label" tickLine={false} axisLine={false} fontSize={12} stroke="hsl(var(--muted-foreground))" />
+                  <YAxis allowDecimals={false} tickLine={false} axisLine={false} fontSize={12} stroke="hsl(var(--muted-foreground))" />
+                  <Tooltip
+                    cursor={{ fill: 'hsl(var(--muted))' }}
+                    contentStyle={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: 4 }}
+                    formatter={(value: number, _name, item) => [`${value} XP · ${item.payload.exercises} vaj`, `Teden od ${item.payload.label}`]}
+                    labelFormatter={() => ''}
+                  />
+                  <Bar dataKey="xp" fill="hsl(var(--y2k-cyan))" radius={[3, 3, 0, 0]} maxBarSize={32} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          ) : (
+            <p className="text-muted-foreground">Ko opraviš prve vaje, bo tukaj tvoj napredek po tednih.</p>
+          )}
+        </section>
+
+        {/* Značke */}
+        <section className="bevel-box p-4" aria-labelledby="badges-heading">
+          <div className="flex items-baseline justify-between mb-3">
+            <h3 id="badges-heading" className="font-pixel text-[10px] text-y2k-yellow">ZNAČKE</h3>
+            <span className="text-sm text-muted-foreground">{earned.size} / {BADGES.length}</span>
+          </div>
+          <ul className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            {BADGES.map(badge => {
+              const has = earned.has(badge.id);
+              const Icon = has ? BADGE_ICONS[badge.icon] ?? Star : Lock;
+              return (
+                <li
+                  key={badge.id}
+                  className={`bevel-box-inset p-3 text-center ${has ? '' : 'opacity-60'}`}
+                  title={badge.description}
+                >
+                  <Icon
+                    className={`h-6 w-6 mx-auto ${has ? 'text-y2k-yellow' : 'text-muted-foreground'}`}
+                    aria-hidden
+                  />
+                  <p className="text-sm font-semibold mt-1">{badge.name}</p>
+                  <p className="text-xs text-muted-foreground">{badge.description}</p>
+                  <span className="sr-only">{has ? 'Pridobljena' : 'Še ni pridobljena'}</span>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+
+        {/* Šibke besede */}
+        <section className="bevel-box p-4" aria-labelledby="weak-heading">
+          <h3 id="weak-heading" className="font-pixel text-[10px] text-y2k-pink mb-3">ŠIBKE BESEDE</h3>
+          {weak.length === 0 ? (
+            <p className="text-muted-foreground">Tukaj se bodo pokazale besede, ki ti pri vajah najpogosteje uidejo.</p>
+          ) : (
+            <ul className="flex flex-wrap gap-2">
+              {weak.map(w => (
+                <li key={w.word} className="bevel-box-inset px-2 py-1">
+                  <span className="font-medium">{w.word}</span>
+                  <span className="text-muted-foreground text-sm"> ×{w.count}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
 
         {/* Tab switcher */}
         <div className="bevel-box p-1 flex gap-1">

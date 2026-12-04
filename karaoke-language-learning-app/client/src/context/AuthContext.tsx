@@ -27,7 +27,9 @@ import {
 } from 'firebase/firestore';
 import { FirebaseError } from 'firebase/app';
 import { auth, db } from '@/lib/firebase';
+import { toast } from 'sonner';
 import type { UserDoc, AttemptDoc, ExerciseResult } from '@/lib/model';
+import { applyResult, BADGES, type AttemptRecord, type Difficulty } from '@/lib/gamification';
 
 export interface HistoryEntry {
   songId: string;
@@ -46,7 +48,17 @@ export interface User {
   favorites: string[];
   history: HistoryEntry[];
   classId: string | null;
+  // gamifikacija (član 3)
+  xp: number;
+  streak: number;
+  lastActivity: Date | null;
+  badges: string[];
+  /** vsi poskusi (ne samo zadnjih 20) – za značke in graf napredka */
+  attempts: AttemptRecord[];
 }
+
+/** Dodatni podatki o vaji; difficulty doda član 2 (GapMode stopnje). */
+export type ExtraResult = Partial<ExerciseResult> & { difficulty?: Difficulty };
 
 interface AuthContextType {
   user: User | null;
@@ -56,7 +68,7 @@ interface AuthContextType {
   register: (username: string, password: string, email: string, age: number, nationality: string) => Promise<string | null>;
   logout: () => Promise<void>;
   toggleFavorite: (songId: string) => void;
-  addToHistory: (songId: string, correctGaps: number, totalGaps: number, extra?: Partial<ExerciseResult>) => void;
+  addToHistory: (songId: string, correctGaps: number, totalGaps: number, extra?: ExtraResult) => void;
   setClassId: (classId: string | null) => void;
 }
 
@@ -150,19 +162,31 @@ const createUserDoc = async (fbUser: FirebaseUser, username: string, age: number
   await setDoc(doc(db, 'users', fbUser.uid), data);
 };
 
-const loadHistory = async (uid: string): Promise<HistoryEntry[]> => {
+const loadAttempts = async (uid: string) => {
   const snap = await getDocs(query(collection(db, 'attempts'), where('uid', '==', uid)));
-  return snap.docs
-    .map(d => d.data() as AttemptDoc)
-    .sort((a, b) => (b.createdAt?.toMillis() ?? 0) - (a.createdAt?.toMillis() ?? 0))
-    .slice(0, HISTORY_LIMIT)
-    .map(a => ({
-      songId: a.songId,
-      score: a.score,
-      correctGaps: a.correct,
-      totalGaps: a.total,
-      date: (a.createdAt?.toDate() ?? new Date()).toLocaleDateString(),
-    }));
+  const docs = snap.docs
+    .map(d => d.data() as AttemptDoc & { difficulty?: Difficulty })
+    .sort((a, b) => (b.createdAt?.toMillis() ?? 0) - (a.createdAt?.toMillis() ?? 0));
+
+  const history: HistoryEntry[] = docs.slice(0, HISTORY_LIMIT).map(a => ({
+    songId: a.songId,
+    score: a.score,
+    correctGaps: a.correct,
+    totalGaps: a.total,
+    date: (a.createdAt?.toDate() ?? new Date()).toLocaleDateString(),
+  }));
+
+  const attempts: AttemptRecord[] = docs.map(a => ({
+    songId: a.songId,
+    mode: a.mode,
+    correct: a.correct,
+    total: a.total,
+    difficulty: a.difficulty,
+    date: a.createdAt?.toDate() ?? new Date(),
+    wrongWords: a.wrongWords ?? [],
+  }));
+
+  return { history, attempts };
 };
 
 const loadUser = async (fbUser: FirebaseUser): Promise<User> => {
@@ -178,6 +202,7 @@ const loadUser = async (fbUser: FirebaseUser): Promise<User> => {
   }
 
   const data = snap.data() as UserDoc;
+  const { history, attempts } = await loadAttempts(fbUser.uid);
   return {
     uid: fbUser.uid,
     username: data.nickname,
@@ -185,8 +210,13 @@ const loadUser = async (fbUser: FirebaseUser): Promise<User> => {
     age: data.age ?? 0,
     nationality: data.nationality ?? '',
     favorites: data.favorites ?? [],
-    history: await loadHistory(fbUser.uid),
+    history,
     classId: data.classId ?? null,
+    xp: data.xp ?? 0,
+    streak: data.streak ?? 0,
+    lastActivity: data.lastActivity?.toDate() ?? null,
+    badges: data.badges ?? [],
+    attempts,
   };
 };
 
@@ -284,33 +314,82 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     }).catch(err => console.error('Napaka pri shranjevanju priljubljene', err));
   };
 
-  const addToHistory = (songId: string, correctGaps: number, totalGaps: number, extra: Partial<ExerciseResult> = {}) => {
+  const addToHistory = (songId: string, correctGaps: number, totalGaps: number, extra: ExtraResult = {}) => {
     if (!user) return;
+    const now = new Date();
+    const mode = extra.mode ?? 'gap';
     const score = totalGaps > 0 ? Math.round((correctGaps / totalGaps) * 100) : 0;
     const entry: HistoryEntry = {
       songId,
       score,
       correctGaps,
       totalGaps,
-      date: new Date().toLocaleDateString(),
+      date: now.toLocaleDateString(),
     };
-    setUser({ ...user, history: [entry, ...user.history].slice(0, HISTORY_LIMIT) });
+
+    // gamifikacija: XP, niz, značke
+    const progress = applyResult(
+      user,
+      {
+        songId,
+        mode,
+        correct: correctGaps,
+        total: totalGaps,
+        wrongWords: extra.wrongWords ?? [],
+        durationSec: extra.durationSec ?? 0,
+        difficulty: extra.difficulty,
+      },
+      now,
+    );
+
+    setUser({
+      ...user,
+      history: [entry, ...user.history].slice(0, HISTORY_LIMIT),
+      xp: progress.xp,
+      streak: progress.streak,
+      lastActivity: now,
+      badges: progress.badges,
+      attempts: [
+        {
+          songId,
+          mode,
+          correct: correctGaps,
+          total: totalGaps,
+          difficulty: extra.difficulty,
+          date: now,
+          wrongWords: extra.wrongWords ?? [],
+        },
+        ...user.attempts,
+      ],
+    });
+
+    if (progress.xpGained > 0) toast.success(`+${progress.xpGained} XP`);
+    if (progress.leveledUp) toast.success(`Nova raven: ${progress.level}!`);
+    for (const id of progress.newBadges) {
+      const badge = BADGES.find(b => b.id === id);
+      if (badge) toast(`Nova značka: ${badge.name}`, { description: badge.description });
+    }
 
     addDoc(collection(db, 'attempts'), {
       uid: user.uid,
       classId: user.classId, // učitelj razreda lahko bere poskuse svojih dijakov
       songId,
-      mode: extra.mode ?? 'gap',
+      mode,
       correct: correctGaps,
       total: totalGaps,
       score,
       wrongWords: extra.wrongWords ?? [],
       durationSec: extra.durationSec ?? 0,
+      ...(extra.difficulty ? { difficulty: extra.difficulty } : {}),
       createdAt: serverTimestamp(),
     }).catch(err => console.error('Napaka pri shranjevanju poskusa', err));
 
-    updateDoc(doc(db, 'users', user.uid), { lastActivity: serverTimestamp() })
-      .catch(err => console.error(err));
+    updateDoc(doc(db, 'users', user.uid), {
+      xp: progress.xp,
+      streak: progress.streak,
+      badges: progress.badges,
+      lastActivity: serverTimestamp(),
+    }).catch(err => console.error('Napaka pri shranjevanju napredka', err));
   };
 
   const setClassId = (classId: string | null) => {
