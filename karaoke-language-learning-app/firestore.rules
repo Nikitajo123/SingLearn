@@ -1,0 +1,139 @@
+rules_version = '2';
+
+// SingLearn – varnostna pravila Firestore (Član 1)
+// Načela:
+//  - dijak bere in piše samo svoje podatke (users, attempts, vocab)
+//  - učitelj samo BERE podatke dijakov svojega razreda (users, attempts)
+//  - pesmi so javno berljive, pišemo jih samo s skripto (Admin SDK obide pravila)
+//  - koda razreda se preveri prek classCodes/{koda}; seznama kod ni mogoče prebrati
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- pomožne funkcije ----------
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isSelf(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    function classDoc(classId) {
+      return get(/databases/$(database)/documents/classes/$(classId));
+    }
+
+    // je prijavljeni uporabnik učitelj razreda classId?
+    function isTeacherOf(classId) {
+      return signedIn()
+        && classId != null
+        && exists(/databases/$(database)/documents/classes/$(classId))
+        && classDoc(classId).data.teacherUid == request.auth.uid;
+    }
+
+    function myUser() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    // spremenjena so samo navedena polja
+    function onlyChanges(fields) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(fields);
+    }
+
+    // ---------- users ----------
+    match /users/{uid} {
+      allow read: if isSelf(uid) || isTeacherOf(resource.data.classId);
+
+      allow create: if isSelf(uid)
+        && request.resource.data.uid == uid
+        && request.resource.data.role == 'student'
+        && request.resource.data.classId == null
+        && request.resource.data.xp == 0;
+
+      // uid, e-pošte in datuma nastanka ni mogoče spremeniti;
+      // classId je lahko null ali obstoječ razred
+      allow update: if isSelf(uid)
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.email == resource.data.email
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.role in ['student', 'teacher']
+        && (request.resource.data.classId == null
+            || exists(/databases/$(database)/documents/classes/$(request.resource.data.classId)));
+
+      allow delete: if false;
+    }
+
+    // ---------- songs ----------
+    match /songs/{songId} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    // ---------- attempts ----------
+    match /attempts/{attemptId} {
+      allow read: if signedIn()
+        && (resource.data.uid == request.auth.uid || isTeacherOf(resource.data.classId));
+
+      // poskus lahko zapiše samo dijak sam, z classId svojega razreda in veljavnim rezultatom
+      allow create: if signedIn()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.classId == myUser().data.get('classId', null)
+        && request.resource.data.score is int
+        && request.resource.data.score >= 0
+        && request.resource.data.score <= 100
+        && request.resource.data.mode in ['gap', 'sing', 'vocab'];
+
+      // ob pridružitvi/izstopu dijak posodobi classId svojih poskusov (v istem batchu kot users)
+      allow update: if signedIn()
+        && resource.data.uid == request.auth.uid
+        && onlyChanges(['classId'])
+        && request.resource.data.classId
+           == getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.classId;
+
+      allow delete: if false;
+    }
+
+    // ---------- classes ----------
+    match /classes/{classId} {
+      // posamezen razred: učitelj ali član razreda
+      allow get: if isTeacherOf(classId)
+        || (signedIn() && myUser().data.get('classId', null) == classId);
+
+      // seznam: samo lastni razredi (poizvedba where teacherUid == uid)
+      allow list: if signedIn() && resource.data.teacherUid == request.auth.uid;
+
+      allow create: if signedIn()
+        && request.resource.data.teacherUid == request.auth.uid
+        && request.resource.data.code is string
+        && request.resource.data.code.size() == 6;
+
+      // učitelj lahko spremeni ime in tedenski izziv, ne pa kode ali lastnika
+      allow update: if isTeacherOf(classId)
+        && onlyChanges(['name', 'weeklyChallenge']);
+
+      allow delete: if isTeacherOf(classId);
+    }
+
+    // ---------- classCodes (koda → razred) ----------
+    match /classCodes/{code} {
+      allow get: if signedIn();       // dijak preveri kodo, ki jo pozna
+      allow list: if false;           // kod ni mogoče našteti
+      allow create: if signedIn()
+        && request.resource.data.teacherUid == request.auth.uid
+        && getAfter(/databases/$(database)/documents/classes/$(request.resource.data.classId))
+             .data.teacherUid == request.auth.uid;
+      allow update, delete: if false;
+    }
+
+    // ---------- vocab (osebni slovarček, član 2) ----------
+    match /vocab/{vocabId} {
+      allow read, update, delete: if signedIn() && resource.data.uid == request.auth.uid;
+      allow create: if signedIn() && request.resource.data.uid == request.auth.uid;
+    }
+
+    // vse ostalo zaprto
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

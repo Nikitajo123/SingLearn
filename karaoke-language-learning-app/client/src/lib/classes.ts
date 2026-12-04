@@ -1,12 +1,11 @@
 import {
   collection,
   doc,
-  addDoc,
   getDoc,
   getDocs,
   query,
   where,
-  updateDoc,
+  setDoc,
   serverTimestamp,
   writeBatch,
 } from 'firebase/firestore';
@@ -26,34 +25,64 @@ const randomCode = () => {
 
 export const normalizeCode = (code: string) => code.trim().toUpperCase().replace(/\s+/g, '');
 
-export async function findClassByCode(code: string): Promise<ClassWithId | null> {
-  const snap = await getDocs(query(collection(db, 'classes'), where('code', '==', normalizeCode(code))));
-  if (snap.empty) return null;
-  const d = snap.docs[0];
-  return { id: d.id, ...(d.data() as ClassDoc) };
+interface ClassCodeDoc {
+  classId: string;
+  name: string;
+  teacherUid: string;
 }
 
-/** Učitelj ustvari razred z unikatno 6-mestno kodo. */
+/** Poišče razred po kodi prek classCodes/{koda} (seznama kod ni mogoče brati). */
+export async function findClassByCode(code: string): Promise<ClassWithId | null> {
+  const normalized = normalizeCode(code);
+  if (normalized.length !== CODE_LENGTH) return null;
+  const snap = await getDoc(doc(db, 'classCodes', normalized));
+  if (!snap.exists()) return null;
+  const c = snap.data() as ClassCodeDoc;
+  return {
+    id: c.classId,
+    code: normalized,
+    name: c.name,
+    teacherUid: c.teacherUid,
+    weeklyChallenge: null,
+    createdAt: null as unknown as ClassDoc['createdAt'],
+  };
+}
+
+/** Učitelj ustvari razred z unikatno 6-mestno kodo (razred + koda v enem batchu). */
 export async function createClass(teacherUid: string, name: string): Promise<ClassWithId> {
   let code = randomCode();
-  for (let i = 0; i < 5 && (await findClassByCode(code)); i++) code = randomCode();
+  for (let i = 0; i < 5 && (await getDoc(doc(db, 'classCodes', code))).exists(); i++) code = randomCode();
 
-  const data = {
+  const classRef = doc(collection(db, 'classes'));
+  const batch = writeBatch(db);
+  batch.set(classRef, {
     code,
     teacherUid,
     name: name.trim(),
     weeklyChallenge: null,
     createdAt: serverTimestamp(),
-  };
-  const ref = await addDoc(collection(db, 'classes'), data);
-  await updateDoc(doc(db, 'users', teacherUid), { role: 'teacher' });
-  const created = await getDoc(ref);
-  return { id: ref.id, ...(created.data() as ClassDoc) };
+  });
+  batch.set(doc(db, 'classCodes', code), { classId: classRef.id, name: name.trim(), teacherUid });
+  batch.update(doc(db, 'users', teacherUid), { role: 'teacher' });
+  await batch.commit();
+
+  const created = await getDoc(classRef);
+  return { id: classRef.id, ...(created.data() as ClassDoc) };
 }
 
 export async function getTeacherClasses(teacherUid: string): Promise<ClassWithId[]> {
   const snap = await getDocs(query(collection(db, 'classes'), where('teacherUid', '==', teacherUid)));
-  return snap.docs.map(d => ({ id: d.id, ...(d.data() as ClassDoc) }));
+  const classes = snap.docs.map(d => ({ id: d.id, ...(d.data() as ClassDoc) }));
+
+  // razredi, ustvarjeni pred uvedbo classCodes, dobijo zapis kode
+  await Promise.all(classes.map(async c => {
+    const codeRef = doc(db, 'classCodes', c.code);
+    if (!(await getDoc(codeRef)).exists()) {
+      await setDoc(codeRef, { classId: c.id, name: c.name, teacherUid });
+    }
+  }));
+
+  return classes;
 }
 
 export async function getClass(classId: string): Promise<ClassWithId | null> {
