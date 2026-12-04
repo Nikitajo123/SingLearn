@@ -1,23 +1,9 @@
 const Y2KFooter = () => {
   return (
-    <footer className="border-t-4 border-y2k-pink mt-8">
-      <div className="bevel-box p-4 text-center star-bg">
-        <div className="flex justify-center gap-2 text-xl mb-2">
-          <span className="animate-bounce-y2k">⭐</span>
-          <span className="animate-bounce-y2k" style={{ animationDelay: '0.1s' }}>🎵</span>
-          <span className="animate-bounce-y2k" style={{ animationDelay: '0.2s' }}>🎤</span>
-          <span className="animate-bounce-y2k" style={{ animationDelay: '0.3s' }}>🎶</span>
-          <span className="animate-bounce-y2k" style={{ animationDelay: '0.4s' }}>⭐</span>
-        </div>
-        <p className="text-[10px] font-pixel text-y2k-cyan">
-          © SingLearn | Učenje angleščine z glasbo
-        </p>
-        <p className="text-xs font-retro text-y2k-pink mt-1">
-          Ustvarjeno z 💖 za mlade ljubitelje glasbe
-        </p>
-        <div className="mt-2 text-[8px] font-pixel text-muted-foreground">
-          <span className="blink">▶</span> ŠE V NASTAJANJU <span className="blink">◀</span>
-        </div>
+    <footer className="mt-8 px-3 pb-4 sm:px-6">
+      <div className="max-w-6xl mx-auto border-t-2 border-border pt-4 flex flex-wrap justify-between gap-2 text-sm text-muted-foreground">
+        <span>© SingLearn · učenje jezikov z glasbo</span>
+        <span>Projekt v nastajanju</span>
       </div>
     </footer>
   );

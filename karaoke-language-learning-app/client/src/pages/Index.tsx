@@ -152,8 +152,8 @@ const Index = () => {
                         aria-pressed={selectedGroup === group.name}
                         className={`rounded-full px-4 py-2 text-sm font-pixel transition-colors ${
                             selectedGroup === group.name
-                                ? 'bg-y2k-purple text-white'
-                                : 'bg-muted text-foreground hover:bg-y2k-purple hover:text-white'
+                                ? 'bg-y2k-purple text-background'
+                                : 'bg-muted text-foreground hover:bg-y2k-purple hover:text-background'
                         }`}
                     >
                       {group.min}–{group.max} let
@@ -180,10 +180,10 @@ const Index = () => {
             </p>
 
             <div className="flex justify-center flex-wrap gap-3 mt-5 text-sm font-pixel">
-            <span className="rounded-full bg-emerald-100 text-emerald-800 px-4 py-2">
+            <span className="rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-200 px-4 py-2">
               🎤 Zapoj zraven
             </span>
-              <span className="rounded-full bg-pink-100 text-pink-800 px-4 py-2">
+              <span className="rounded-full bg-pink-100 text-pink-800 dark:bg-pink-900/50 dark:text-pink-200 px-4 py-2">
               ✏️ Igraj se z besedami
             </span>
             </div>
