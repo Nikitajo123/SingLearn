@@ -28,6 +28,7 @@ import {
 } from 'firebase/firestore';
 import { FirebaseError } from 'firebase/app';
 import { auth, db } from '@/lib/firebase';
+import { recordLeaderboardAttempt } from '@/lib/leaderboard';
 import type { UserDoc, AttemptDoc, ExerciseResult, SchoolYear } from '@/lib/model';
 
 export interface HistoryEntry {
@@ -47,6 +48,7 @@ export interface User {
   favorites: string[];
   history: HistoryEntry[];
   classId: string | null;
+  showOnLeaderboard: boolean;
 }
 
 interface AuthContextType {
@@ -60,6 +62,7 @@ interface AuthContextType {
   toggleFavorite: (songId: string) => void;
   addToHistory: (songId: string, correctGaps: number, totalGaps: number, extra?: Partial<ExerciseResult>) => void;
   setClassId: (classId: string | null) => void;
+  setShowOnLeaderboard: (value: boolean) => void;
 }
 
 const AuthContext = createContext<AuthContextType | null>(null);
@@ -151,6 +154,7 @@ const createUserDoc = async (
     lastActivity: null,
     badges: [],
     favorites: [],
+    showOnLeaderboard: false,
     createdAt: serverTimestamp(),
   };
   await setDoc(doc(db, 'users', fbUser.uid), data);
@@ -199,6 +203,7 @@ const loadUser = async (fbUser: FirebaseUser): Promise<User> => {
     favorites: data.favorites ?? [],
     history: await loadHistory(fbUser.uid),
     classId: data.classId ?? null,
+    showOnLeaderboard: data.showOnLeaderboard ?? false,
   };
 };
 
@@ -323,6 +328,11 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
     updateDoc(doc(db, 'users', user.uid), { lastActivity: serverTimestamp() })
       .catch(err => console.error(err));
+
+    if (user.classId && user.showOnLeaderboard) {
+      recordLeaderboardAttempt(user.uid, user.classId, score)
+        .catch(err => console.error('Napaka pri posodobitvi lestvice', err));
+    }
   };
 
   const updateSchoolInfo = async (schoolYear: SchoolYear, instructionLanguage: string) => {
@@ -332,11 +342,16 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   };
 
   const setClassId = (classId: string | null) => {
-    setUser(prev => (prev ? { ...prev, classId } : prev));
+    // ob menjavi razreda je dijak odjavljen z lestvice
+    setUser(prev => (prev ? { ...prev, classId, showOnLeaderboard: false } : prev));
+  };
+
+  const setShowOnLeaderboard = (value: boolean) => {
+    setUser(prev => (prev ? { ...prev, showOnLeaderboard: value } : prev));
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, loginWithGoogle, register, logout, toggleFavorite, addToHistory, setClassId, updateSchoolInfo }}>
+    <AuthContext.Provider value={{ user, loading, login, loginWithGoogle, register, logout, toggleFavorite, addToHistory, setClassId, setShowOnLeaderboard, updateSchoolInfo }}>
       {children}
     </AuthContext.Provider>
   );

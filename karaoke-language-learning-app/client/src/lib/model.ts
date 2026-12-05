@@ -42,6 +42,7 @@ export interface UserDoc {
   lastActivity: Timestamp | null;
   badges: string[];
   favorites: string[];
+  showOnLeaderboard: boolean;           // dijak se sam odloči za prikaz na lestvici (privzeto ne)
   createdAt: Timestamp;
 }
 
@@ -72,7 +73,19 @@ export interface ClassDoc {
   teacherUid: string;
   name: string;
   weeklyChallenge: string | null;
+  leaderboardEnabled: boolean; // učitelj vklopi lestvico razreda (privzeto izklopljena)
   createdAt: Timestamp;
+}
+
+/** classes/{classId}/leaderboard/{uid} – samo dijaki, ki so se odločili za prikaz */
+export interface LeaderboardEntry {
+  uid: string;
+  nickname: string;            // psevdonim (vzdevek), brez imena in e-pošte
+  xp: number;
+  streak: number;
+  attempts: number;
+  totalScore: number;          // vsota rezultatov → povprečje = totalScore / attempts
+  updatedAt: Timestamp;
 }
 
 /** vocab/{autoId} */

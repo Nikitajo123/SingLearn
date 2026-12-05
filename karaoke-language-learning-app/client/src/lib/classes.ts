@@ -8,6 +8,7 @@ import {
   setDoc,
   serverTimestamp,
   writeBatch,
+  deleteDoc,
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { ClassDoc, UserDoc, AttemptDoc } from '@/lib/model';
@@ -44,6 +45,7 @@ export async function findClassByCode(code: string): Promise<ClassWithId | null>
     name: c.name,
     teacherUid: c.teacherUid,
     weeklyChallenge: null,
+    leaderboardEnabled: false,
     createdAt: null as unknown as ClassDoc['createdAt'],
   };
 }
@@ -60,6 +62,7 @@ export async function createClass(teacherUid: string, name: string): Promise<Cla
     teacherUid,
     name: name.trim(),
     weeklyChallenge: null,
+    leaderboardEnabled: false,
     createdAt: serverTimestamp(),
   });
   batch.set(doc(db, 'classCodes', code), { classId: classRef.id, name: name.trim(), teacherUid });
@@ -97,7 +100,11 @@ async function setStudentClass(uid: string, classId: string | null) {
   // Firestore batch ima omejitev 500 operacij
   for (let i = 0; i < docs.length; i += 450) {
     const batch = writeBatch(db);
-    docs.slice(i, i + 450).forEach(ref => batch.update(ref, { classId }));
+    docs.slice(i, i + 450).forEach(ref =>
+      batch.update(ref, ref.path.startsWith('users/')
+        ? { classId, showOnLeaderboard: false } // v novem razredu se dijak ponovno sam odloči
+        : { classId }),
+    );
     await batch.commit();
   }
 }
@@ -110,7 +117,11 @@ export async function joinClass(uid: string, code: string): Promise<ClassWithId 
   return cls;
 }
 
-export async function leaveClass(uid: string) {
+export async function leaveClass(uid: string, currentClassId: string | null) {
+  if (currentClassId) {
+    // odstrani vnos z lestvice, dokler je še član razreda
+    await deleteDoc(doc(db, 'classes', currentClassId, 'leaderboard', uid)).catch(() => {});
+  }
   await setStudentClass(uid, null);
 }
 
