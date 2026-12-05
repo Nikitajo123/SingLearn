@@ -35,6 +35,13 @@ service cloud.firestore {
       return get(/databases/$(database)/documents/users/$(request.auth.uid));
     }
 
+    // minimizacija podatkov (GDPR): starosti in narodnosti ne hranimo, letnik je 1–4
+    function minimalUserData() {
+      return !request.resource.data.keys().hasAny(['age', 'nationality'])
+        && (request.resource.data.get('schoolYear', null) == null
+            || request.resource.data.schoolYear in [1, 2, 3, 4]);
+    }
+
     // spremenjena so samo navedena polja
     function onlyChanges(fields) {
       return request.resource.data.diff(resource.data).affectedKeys().hasOnly(fields);
@@ -48,7 +55,8 @@ service cloud.firestore {
         && request.resource.data.uid == uid
         && request.resource.data.role == 'student'
         && request.resource.data.classId == null
-        && request.resource.data.xp == 0;
+        && request.resource.data.xp == 0
+        && minimalUserData();
 
       // uid, e-pošte in datuma nastanka ni mogoče spremeniti;
       // classId je lahko null ali obstoječ razred
@@ -57,6 +65,7 @@ service cloud.firestore {
         && request.resource.data.email == resource.data.email
         && request.resource.data.createdAt == resource.data.createdAt
         && request.resource.data.role in ['student', 'teacher']
+        && minimalUserData()
         && (request.resource.data.classId == null
             || exists(/databases/$(database)/documents/classes/$(request.resource.data.classId)));
 

@@ -1,20 +1,7 @@
 import { useState } from 'react';
 import { useAuth } from '@/context/AuthContext';
+import { INSTRUCTION_LANGUAGES, type SchoolYear } from '@/lib/model';
 
-const NATIONALITIES = [
-  'Afghan', 'Albanian', 'Algerian', 'Argentinian', 'Australian', 'Austrian',
-  'Belgian', 'Bolivian', 'Brazilian', 'British', 'Bulgarian', 'Canadian',
-  'Chilean', 'Chinese', 'Colombian', 'Croatian', 'Czech', 'Danish', 'Dutch',
-  'Ecuadorian', 'Egyptian', 'Finnish', 'French', 'German', 'Greek',
-  'Guatemalan', 'Hungarian', 'Indian', 'Indonesian', 'Iranian', 'Iraqi',
-  'Irish', 'Israeli', 'Italian', 'Japanese', 'Jordanian', 'Kenyan',
-  'Korean', 'Lebanese', 'Malaysian', 'Mexican', 'Moroccan', 'New Zealander',
-  'Nigerian', 'Norwegian', 'Pakistani', 'Paraguayan', 'Peruvian', 'Philippine',
-  'Polish', 'Portuguese', 'Romanian', 'Russian', 'Saudi', 'Serbian',
-  'Singaporean', 'South African', 'Spanish', 'Swedish', 'Swiss', 'Syrian',
-  'Taiwanese', 'Thai', 'Tunisian', 'Turkish', 'Ukrainian', 'Uruguayan',
-  'Venezuelan', 'Vietnamese', 'Other',
-];
 
 interface Props { onClose: () => void; }
 
@@ -28,8 +15,8 @@ const AuthModal = ({ onClose }: Props) => {
 
   // Register extra fields
   const [email, setEmail] = useState('');
-  const [age, setAge] = useState('');
-  const [nationality, setNationality] = useState('');
+  const [schoolYear, setSchoolYear] = useState('');
+  const [instructionLanguage, setInstructionLanguage] = useState('sl');
   const [confirmPassword, setConfirmPassword] = useState('');
 
   const [error, setError] = useState('');
@@ -37,7 +24,7 @@ const AuthModal = ({ onClose }: Props) => {
 
   const resetFields = () => {
     setUsername(''); setPassword(''); setEmail('');
-    setAge(''); setNationality(''); setConfirmPassword('');
+    setSchoolYear(''); setInstructionLanguage('sl'); setConfirmPassword('');
     setError('');
   };
 
@@ -55,20 +42,17 @@ const AuthModal = ({ onClose }: Props) => {
     }
 
     // Register validations
-    if (!username || !password || !email || !age || !nationality || !confirmPassword)
+    if (!username || !password || !email || !schoolYear || !instructionLanguage || !confirmPassword)
       return setError('Izpolni vsa polja!');
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
       return setError('Vnesi veljaven e-poštni naslov!');
-    const ageNum = parseInt(age);
-    if (isNaN(ageNum) || ageNum < 7 || ageNum > 15)
-      return setError('Vnesi veljavno starost (7–15)!');
     if (password !== confirmPassword)
       return setError('Gesli se ne ujemata!');
     if (password.length < 6)
       return setError('Geslo mora imeti vsaj 6 znakov!');
 
     setBusy(true);
-    const err = await register(username, password, email, ageNum, nationality);
+    const err = await register(username, password, email, Number(schoolYear) as SchoolYear, instructionLanguage);
     setBusy(false);
     if (err) setError(err);
     else onClose();
@@ -129,27 +113,28 @@ const AuthModal = ({ onClose }: Props) => {
                 onChange={e => { setConfirmPassword(e.target.value); setError(''); }}
                 className="w-full bevel-box-inset px-3 py-2 font-retro text-y2k-cyan bg-background focus:outline-none"
               />
-              <input
-                type="text"
-                inputMode="numeric"
-                pattern="[0-9]*"
-                min="7"
-                max="15"
-                placeholder="Starost ..."
-                value={age}
-                onChange={e => { setAge(e.target.value); setError(''); }}
-                className="w-full bevel-box-inset px-3 py-2 font-retro text-y2k-cyan bg-background focus:outline-none"
-              />
               <select
-                value={nationality}
-                onChange={e => { setNationality(e.target.value); setError(''); }}
+                value={schoolYear}
+                onChange={e => { setSchoolYear(e.target.value); setError(''); }}
                 className="w-full bevel-box-inset px-3 py-2 font-retro text-y2k-cyan bg-background focus:outline-none cursor-pointer"
               >
-                <option value="">Izberi državljanstvo ...</option>
-                {NATIONALITIES.map(n => (
-                  <option key={n} value={n}>{n}</option>
+                <option value="">Izberi letnik ...</option>
+                {[1, 2, 3, 4].map(y => (
+                  <option key={y} value={y}>{y}. letnik</option>
                 ))}
               </select>
+              <select
+                value={instructionLanguage}
+                onChange={e => { setInstructionLanguage(e.target.value); setError(''); }}
+                className="w-full bevel-box-inset px-3 py-2 font-retro text-y2k-cyan bg-background focus:outline-none cursor-pointer"
+              >
+                {INSTRUCTION_LANGUAGES.map(l => (
+                  <option key={l.code} value={l.code}>Jezik pouka: {l.name}</option>
+                ))}
+              </select>
+              <p className="font-retro text-xs text-muted-foreground">
+                🔒 Zbiramo samo vzdevek, e-pošto, letnik in jezik pouka. Ne sprašujemo po starosti ali narodnosti.
+              </p>
             </>
           )}
 

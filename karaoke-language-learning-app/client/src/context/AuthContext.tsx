@@ -24,10 +24,11 @@ import {
   serverTimestamp,
   Timestamp,
   writeBatch,
+  deleteField,
 } from 'firebase/firestore';
 import { FirebaseError } from 'firebase/app';
 import { auth, db } from '@/lib/firebase';
-import type { UserDoc, AttemptDoc, ExerciseResult } from '@/lib/model';
+import type { UserDoc, AttemptDoc, ExerciseResult, SchoolYear } from '@/lib/model';
 
 export interface HistoryEntry {
   songId: string;
@@ -41,8 +42,8 @@ export interface User {
   uid: string;
   username: string;
   email: string;
-  age: number;
-  nationality: string;
+  schoolYear: SchoolYear | null;
+  instructionLanguage: string | null;
   favorites: string[];
   history: HistoryEntry[];
   classId: string | null;
@@ -53,7 +54,8 @@ interface AuthContextType {
   loading: boolean;
   login: (email: string, password: string) => Promise<string | null>;
   loginWithGoogle: () => Promise<string | null>;
-  register: (username: string, password: string, email: string, age: number, nationality: string) => Promise<string | null>;
+  register: (username: string, password: string, email: string, schoolYear: SchoolYear, instructionLanguage: string) => Promise<string | null>;
+  updateSchoolInfo: (schoolYear: SchoolYear, instructionLanguage: string) => Promise<void>;
   logout: () => Promise<void>;
   toggleFavorite: (songId: string) => void;
   addToHistory: (songId: string, correctGaps: number, totalGaps: number, extra?: Partial<ExerciseResult>) => void;
@@ -69,8 +71,7 @@ const HISTORY_LIMIT = 20;
 interface LegacyData {
   favorites: string[];
   history: HistoryEntry[];
-  age?: number;
-  nationality?: string;
+  // stara verzija je hranila tudi starost in narodnost – teh NE selimo (minimizacija podatkov)
 }
 
 /** Stara verzija je hranila uporabnike z gesli v čistem besedilu. Gesla odstranimo, podatke obdržimo za selitev. */
@@ -129,13 +130,18 @@ const migrateLegacy = async (uid: string, data: LegacyData) => {
 
 // ---------- Firestore ----------
 
-const createUserDoc = async (fbUser: FirebaseUser, username: string, age: number | null, nationality: string | null) => {
+const createUserDoc = async (
+  fbUser: FirebaseUser,
+  username: string,
+  schoolYear: SchoolYear | null,
+  instructionLanguage: string | null,
+) => {
   const data: Omit<UserDoc, 'createdAt' | 'lastActivity'> & { createdAt: unknown; lastActivity: null } = {
     uid: fbUser.uid,
     nickname: username,
     email: fbUser.email ?? '',
-    age,
-    nationality,
+    schoolYear,
+    instructionLanguage,
     targetLanguage: null,
     level: null,
     classId: null,
@@ -172,9 +178,15 @@ const loadUser = async (fbUser: FirebaseUser): Promise<User> => {
 
   if (!snap.exists()) {
     const legacy = takeLegacyData(fbUser.uid, username);
-    await createUserDoc(fbUser, username, legacy?.age ?? null, legacy?.nationality ?? null);
+    await createUserDoc(fbUser, username, null, null);
     if (legacy) await migrateLegacy(fbUser.uid, legacy);
     snap = await getDoc(ref);
+  }
+
+  // Računi iz prejšnje verzije: odstrani starost in narodnost (minimizacija podatkov)
+  const raw = snap.data() as Record<string, unknown>;
+  if ('age' in raw || 'nationality' in raw) {
+    await updateDoc(ref, { age: deleteField(), nationality: deleteField() });
   }
 
   const data = snap.data() as UserDoc;
@@ -182,8 +194,8 @@ const loadUser = async (fbUser: FirebaseUser): Promise<User> => {
     uid: fbUser.uid,
     username: data.nickname,
     email: data.email,
-    age: data.age ?? 0,
-    nationality: data.nationality ?? '',
+    schoolYear: data.schoolYear ?? null,
+    instructionLanguage: data.instructionLanguage ?? null,
     favorites: data.favorites ?? [],
     history: await loadHistory(fbUser.uid),
     classId: data.classId ?? null,
@@ -231,13 +243,13 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     return unsub;
   }, []);
 
-  const register = async (username: string, password: string, email: string, age: number, nationality: string) => {
+  const register = async (username: string, password: string, email: string, schoolYear: SchoolYear, instructionLanguage: string) => {
     registering.current = true;
     try {
       const cred = await createUserWithEmailAndPassword(auth, email, password);
       await updateProfile(cred.user, { displayName: username });
       const legacy = takeLegacyData(cred.user.uid, username);
-      await createUserDoc(cred.user, username, age, nationality);
+      await createUserDoc(cred.user, username, schoolYear, instructionLanguage);
       if (legacy) await migrateLegacy(cred.user.uid, legacy);
       setUser(await loadUser(cred.user));
       return null;
@@ -313,12 +325,18 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       .catch(err => console.error(err));
   };
 
+  const updateSchoolInfo = async (schoolYear: SchoolYear, instructionLanguage: string) => {
+    if (!user) return;
+    await updateDoc(doc(db, 'users', user.uid), { schoolYear, instructionLanguage });
+    setUser({ ...user, schoolYear, instructionLanguage });
+  };
+
   const setClassId = (classId: string | null) => {
     setUser(prev => (prev ? { ...prev, classId } : prev));
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, loginWithGoogle, register, logout, toggleFavorite, addToHistory, setClassId }}>
+    <AuthContext.Provider value={{ user, loading, login, loginWithGoogle, register, logout, toggleFavorite, addToHistory, setClassId, updateSchoolInfo }}>
       {children}
     </AuthContext.Provider>
   );

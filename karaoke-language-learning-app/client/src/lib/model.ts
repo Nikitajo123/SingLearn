@@ -6,6 +6,15 @@ import type { Timestamp } from 'firebase/firestore';
  */
 
 export type ExerciseMode = 'gap' | 'sing' | 'vocab';
+export type SchoolYear = 1 | 2 | 3 | 4;
+
+/** Jeziki pouka v slovenskih srednjih šolah (narodnostno mešana območja). */
+export const INSTRUCTION_LANGUAGES = [
+  { code: 'sl', name: 'slovenščina' },
+  { code: 'it', name: 'italijanščina' },
+  { code: 'hu', name: 'madžarščina' },
+  { code: 'other', name: 'drugo' },
+] as const;
 export type CefrLevel = 'A2' | 'B1' | 'B2';
 
 /** Skupni rezultat vaje – vsak učni način ga vrne (dogovor M2 s članoma 2 in 3). */
@@ -22,8 +31,8 @@ export interface UserDoc {
   uid: string;
   nickname: string;            // vzdevek
   email: string;
-  age: number | null;          // se zamenja z letnikom (naloga "Zmanjšati zbrane podatke")
-  nationality: string | null;  // se zamenja z jezikom pouka
+  schoolYear: SchoolYear | null;        // letnik (namesto starosti – minimizacija podatkov, GDPR)
+  instructionLanguage: string | null;   // jezik pouka (namesto narodnosti)
   targetLanguage: string | null;
   level: CefrLevel | null;
   classId: string | null;      // razred, v katerega je dijak včlanjen
