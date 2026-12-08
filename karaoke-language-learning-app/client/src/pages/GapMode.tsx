@@ -5,7 +5,24 @@ import { useAudioUrl } from '@/hooks/use-audio-url';
 import { useAuth } from '@/context/AuthContext';
 import Y2KHeader from '@/components/Y2KHeader';
 import Y2KFooter from '@/components/Y2KFooter';
-import { checkAnswer, isAccepted, normalizeWord } from '@/lib/scoring';
+import { checkAnswer, checkAnswerDetailed, isAccepted, normalizeWord, type AnswerFeedback } from '@/lib/scoring';
+
+/** Namig pod vrzeljo pri "skoraj pravilno": pri tipkarski napaki podčrta črko, kjer je napaka. */
+function AlmostHint({ feedback }: { feedback: AnswerFeedback }) {
+  const letters = [...feedback.expected];
+  if (feedback.reason === 'accent') {
+    return <span className="text-[10px] font-pixel text-y2k-yellow mt-0.5">naglas: {feedback.expected}</span>;
+  }
+  const i = feedback.errorIndex ?? letters.length;
+  return (
+      <span className="text-[10px] font-pixel text-y2k-yellow mt-0.5">
+        tipkarska napaka: {letters.slice(0, i).join('')}
+        {i < letters.length && <u className="text-y2k-pink">{letters[i]}</u>}
+        {letters.slice(i + 1).join('')}
+        {i >= letters.length && <span className="text-y2k-pink"> (odvečna črka)</span>}
+      </span>
+  );
+}
 import { pickGaps, DIFFICULTY_LABELS, DIFFICULTY_HINTS, type GapDifficulty } from '@/lib/gaps';
 
 const newSeed = () => Math.floor(Math.random() * 1e9);
@@ -308,7 +325,8 @@ const GapMode = () => {
 
                         if (line.gapIndices.includes(wi)) {
                           const answer = answers[key] || '';
-                          const check = checkAnswer(answer, word);
+                          const feedback = checkAnswerDetailed(answer, word);
+                          const check = feedback.result;
                           const isCorrect = submitted && check === 'correct';
                           const isAlmost = submitted && check === 'almost';
                           const isWrong = submitted && check === 'wrong';
@@ -335,9 +353,7 @@ const GapMode = () => {
                                 {isWrong && (
                                     <span className="text-[10px] font-pixel text-y2k-lime mt-0.5">{word}</span>
                                 )}
-                                {isAlmost && (
-                                    <span className="text-[10px] font-pixel text-y2k-yellow mt-0.5">skoraj: {word}</span>
-                                )}
+                                {isAlmost && <AlmostHint feedback={feedback} />}
                         </span>
                           );
                         }
