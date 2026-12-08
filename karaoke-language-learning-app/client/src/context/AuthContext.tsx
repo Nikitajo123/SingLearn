@@ -323,6 +323,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       score,
       wrongWords: extra.wrongWords ?? [],
       durationSec: extra.durationSec ?? 0,
+      difficulty: extra.difficulty ?? null,
       createdAt: serverTimestamp(),
     }).catch(err => console.error('Napaka pri shranjevanju poskusa', err));
 
