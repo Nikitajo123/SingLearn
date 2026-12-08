@@ -5,15 +5,10 @@ import { useAudioUrl } from '@/hooks/use-audio-url';
 import { useAuth } from '@/context/AuthContext';
 import Y2KHeader from '@/components/Y2KHeader';
 import Y2KFooter from '@/components/Y2KFooter';
-import { checkAnswer, isAccepted } from '@/lib/scoring';
+import { checkAnswer, isAccepted, normalizeWord } from '@/lib/scoring';
+import { pickGaps, DIFFICULTY_LABELS, DIFFICULTY_HINTS, type GapDifficulty } from '@/lib/gaps';
 
-function getGapWords(text: string): { words: string[]; gapIndices: number[] } {
-  const words = text.split(/\s+/);
-  if (words.length <= 1) return { words, gapIndices: [] };
-  // Pick one word roughly in the middle, avoiding first and last
-  const gapIndex = Math.floor(words.length / 2);
-  return { words, gapIndices: [gapIndex] };
-}
+const newSeed = () => Math.floor(Math.random() * 1e9);
 
 const GapMode = () => {
   const { songId } = useParams();
@@ -25,6 +20,9 @@ const GapMode = () => {
   const [submitted, setSubmitted] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
+  const [difficulty, setDifficulty] = useState<GapDifficulty>('easy');
+  const [seed, setSeed] = useState(newSeed);   // novo seme = nove vrzeli ob ponovnem poskusu
+  const startedAt = useRef(Date.now());
   const audioRef = useRef<HTMLAudioElement>(null);
   const lineRefs = useRef<Record<number, HTMLDivElement | null>>({});
   const inputRefs = useRef<Record<string, HTMLInputElement | null>>({});
@@ -48,10 +46,11 @@ const GapMode = () => {
   const gapData = useMemo(() => {
     if (!song) return [];
     return song.lyrics.map((line, lineIdx) => {
-      const { words, gapIndices } = getGapWords(line.text);
+      const words = line.text.split(/\s+/).filter(Boolean);
+      const gapIndices = pickGaps(words, difficulty, song.language, seed + lineIdx * 7919);
       return { lineIdx, time: line.time, text: line.text, translation: line.translation, words, gapIndices };
     });
-  }, [song]);
+  }, [song, difficulty, seed]);
 
   const allGapKeys = useMemo(() => {
     return gapData.flatMap(line =>
@@ -109,24 +108,33 @@ const GapMode = () => {
   // Count gaps before handleSubmit so it's available inside it
   let totalGaps = 0;
   let correctGaps = 0;
+  const wrongWords: string[] = [];
   gapData.forEach(line => {
     line.gapIndices.forEach(gi => {
       totalGaps++;
       const key = `${line.lineIdx}-${gi}`;
       if (isAccepted(checkAnswer(answers[key] || '', line.words[gi]))) correctGaps++;
+      else wrongWords.push(normalizeWord(line.words[gi]));
     });
   });
 
   const handleSubmit = () => {
     setSubmitted(true);
     if (user && song) {
-      addToHistory(song.id, correctGaps, totalGaps);
+      addToHistory(song.id, correctGaps, totalGaps, {
+        mode: 'gap',
+        difficulty,
+        wrongWords: [...new Set(wrongWords)],   // napačne besede gredo kasneje v Besedni zaklad
+        durationSec: Math.round((Date.now() - startedAt.current) / 1000),
+      });
     }
   };
 
   const handleReset = () => {
     setAnswers({});
     setSubmitted(false);
+    setSeed(newSeed());
+    startedAt.current = Date.now();
     if (audioRef.current) {
       audioRef.current.pause();
       audioRef.current.currentTime = 0;
@@ -260,6 +268,25 @@ const GapMode = () => {
             <p className="font-retro text-y2k-cyan">
               Dopolni manjkajoče besede! Pri tem si pomagaj s prevodom 💡
             </p>
+          </div>
+
+          {/* Težavnostna stopnja */}
+          <div className="bevel-box p-3 mb-4 flex items-center justify-center gap-2 flex-wrap">
+            <span className="font-pixel text-[9px] text-y2k-yellow">TEŽAVNOST:</span>
+            {(Object.keys(DIFFICULTY_LABELS) as GapDifficulty[]).map(level => (
+                <button
+                    key={level}
+                    onClick={() => { setDifficulty(level); handleReset(); }}
+                    title={DIFFICULTY_HINTS[level]}
+                    aria-pressed={difficulty === level}
+                    className={`bevel-box px-3 py-1 font-pixel text-[9px] transition-colors ${
+                        difficulty === level ? 'text-y2k-yellow border-y2k-yellow' : 'text-muted-foreground hover:text-y2k-cyan'
+                    }`}
+                >
+                  {DIFFICULTY_LABELS[level]}
+                </button>
+            ))}
+            <span className="font-retro text-sm text-muted-foreground">{DIFFICULTY_HINTS[difficulty]}</span>
           </div>
 
           {/* Lyrics with gaps */}

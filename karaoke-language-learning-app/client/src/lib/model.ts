@@ -24,6 +24,8 @@ export interface ExerciseResult {
   total: number;
   wrongWords: string[];
   durationSec: number;
+  /** težavnostna stopnja vaje (GapMode); član 3 da bonus XP za težjo stopnjo */
+  difficulty?: 'easy' | 'medium' | 'hard';
 }
 
 /** users/{uid} */
