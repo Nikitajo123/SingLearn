@@ -5,14 +5,28 @@ import { useAudioUrl } from '@/hooks/use-audio-url';
 import { useAuth } from '@/context/AuthContext';
 import Y2KHeader from '@/components/Y2KHeader';
 import Y2KFooter from '@/components/Y2KFooter';
+import { checkAnswer, checkAnswerDetailed, isAccepted, normalizeWord, type AnswerFeedback } from '@/lib/scoring';
 
-function getGapWords(text: string): { words: string[]; gapIndices: number[] } {
-  const words = text.split(/\s+/);
-  if (words.length <= 1) return { words, gapIndices: [] };
-  // Pick one word roughly in the middle, avoiding first and last
-  const gapIndex = Math.floor(words.length / 2);
-  return { words, gapIndices: [gapIndex] };
+/** Namig pod vrzeljo pri "skoraj pravilno": pri tipkarski napaki podčrta črko, kjer je napaka. */
+function AlmostHint({ feedback }: { feedback: AnswerFeedback }) {
+  const letters = [...feedback.expected];
+  if (feedback.reason === 'accent') {
+    return <span className="text-[10px] font-pixel text-y2k-yellow mt-0.5">naglas: {feedback.expected}</span>;
+  }
+  const i = feedback.errorIndex ?? letters.length;
+  return (
+      <span className="text-[10px] font-pixel text-y2k-yellow mt-0.5">
+        tipkarska napaka: {letters.slice(0, i).join('')}
+        {i < letters.length && <u className="text-y2k-pink">{letters[i]}</u>}
+        {letters.slice(i + 1).join('')}
+        {i >= letters.length && <span className="text-y2k-pink"> (odvečna črka)</span>}
+      </span>
+  );
 }
+import { addWrongWords, type WrongWord } from '@/lib/vocab';
+import { pickGaps, DIFFICULTY_LABELS, DIFFICULTY_HINTS, type GapDifficulty } from '@/lib/gaps';
+
+const newSeed = () => Math.floor(Math.random() * 1e9);
 
 const GapMode = () => {
   const { songId } = useParams();
@@ -24,6 +38,9 @@ const GapMode = () => {
   const [submitted, setSubmitted] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
+  const [difficulty, setDifficulty] = useState<GapDifficulty>('easy');
+  const [seed, setSeed] = useState(newSeed);   // novo seme = nove vrzeli ob ponovnem poskusu
+  const startedAt = useRef(Date.now());
   const audioRef = useRef<HTMLAudioElement>(null);
   const lineRefs = useRef<Record<number, HTMLDivElement | null>>({});
   const inputRefs = useRef<Record<string, HTMLInputElement | null>>({});
@@ -47,10 +64,11 @@ const GapMode = () => {
   const gapData = useMemo(() => {
     if (!song) return [];
     return song.lyrics.map((line, lineIdx) => {
-      const { words, gapIndices } = getGapWords(line.text);
+      const words = line.text.split(/\s+/).filter(Boolean);
+      const gapIndices = pickGaps(words, difficulty, song.language, seed + lineIdx * 7919);
       return { lineIdx, time: line.time, text: line.text, translation: line.translation, words, gapIndices };
     });
-  }, [song]);
+  }, [song, difficulty, seed]);
 
   const allGapKeys = useMemo(() => {
     return gapData.flatMap(line =>
@@ -108,26 +126,40 @@ const GapMode = () => {
   // Count gaps before handleSubmit so it's available inside it
   let totalGaps = 0;
   let correctGaps = 0;
+  const wrongWords: string[] = [];
+  const wrongItems: WrongWord[] = [];
   gapData.forEach(line => {
     line.gapIndices.forEach(gi => {
       totalGaps++;
       const key = `${line.lineIdx}-${gi}`;
-      const answer = (answers[key] || '').trim().toLowerCase();
-      const expected = line.words[gi].toLowerCase().replace(/[^\w\s]/g, '');
-      if (answer === expected) correctGaps++;
+      if (isAccepted(checkAnswer(answers[key] || '', line.words[gi]))) correctGaps++;
+      else {
+        wrongWords.push(normalizeWord(line.words[gi]));
+        wrongItems.push({ word: line.words[gi], context: line.text, translation: line.translation ?? null });
+      }
     });
   });
 
   const handleSubmit = () => {
     setSubmitted(true);
     if (user && song) {
-      addToHistory(song.id, correctGaps, totalGaps);
+      addToHistory(song.id, correctGaps, totalGaps, {
+        mode: 'gap',
+        difficulty,
+        wrongWords: [...new Set(wrongWords)],   // napačne besede gredo kasneje v Besedni zaklad
+        durationSec: Math.round((Date.now() - startedAt.current) / 1000),
+      });
+      // napačne besede gredo v osebni slovarček (način Besedni zaklad)
+      addWrongWords(user.uid, song.id, wrongItems)
+        .catch(err => console.error('Napaka pri shranjevanju v slovarček', err));
     }
   };
 
   const handleReset = () => {
     setAnswers({});
     setSubmitted(false);
+    setSeed(newSeed());
+    startedAt.current = Date.now();
     if (audioRef.current) {
       audioRef.current.pause();
       audioRef.current.currentTime = 0;
@@ -263,6 +295,25 @@ const GapMode = () => {
             </p>
           </div>
 
+          {/* Težavnostna stopnja */}
+          <div className="bevel-box p-3 mb-4 flex items-center justify-center gap-2 flex-wrap">
+            <span className="font-pixel text-[9px] text-y2k-yellow">TEŽAVNOST:</span>
+            {(Object.keys(DIFFICULTY_LABELS) as GapDifficulty[]).map(level => (
+                <button
+                    key={level}
+                    onClick={() => { setDifficulty(level); handleReset(); }}
+                    title={DIFFICULTY_HINTS[level]}
+                    aria-pressed={difficulty === level}
+                    className={`bevel-box px-3 py-1 font-pixel text-[9px] transition-colors ${
+                        difficulty === level ? 'text-y2k-yellow border-y2k-yellow' : 'text-muted-foreground hover:text-y2k-cyan'
+                    }`}
+                >
+                  {DIFFICULTY_LABELS[level]}
+                </button>
+            ))}
+            <span className="font-retro text-sm text-muted-foreground">{DIFFICULTY_HINTS[difficulty]}</span>
+          </div>
+
           {/* Lyrics with gaps */}
           <div className="bevel-box p-4 mb-4 space-y-4">
             {gapData.map((line) => {
@@ -282,9 +333,11 @@ const GapMode = () => {
 
                         if (line.gapIndices.includes(wi)) {
                           const answer = answers[key] || '';
-                          const expected = word.toLowerCase().replace(/[^\w\s]/g, '');
-                          const isCorrect = submitted && answer.trim().toLowerCase() === expected;
-                          const isWrong = submitted && answer.trim().toLowerCase() !== expected;
+                          const feedback = checkAnswerDetailed(answer, word);
+                          const check = feedback.result;
+                          const isCorrect = submitted && check === 'correct';
+                          const isAlmost = submitted && check === 'almost';
+                          const isWrong = submitted && check === 'wrong';
 
                           return (
                               <span key={wi} className="inline-flex flex-col items-center">
@@ -298,6 +351,7 @@ const GapMode = () => {
                               disabled={submitted}
                               className={`w-24 px-1 py-0.5 text-center font-retro text-lg bevel-box-inset 
                               ${isCorrect ? 'text-y2k-lime border-y2k-lime' : ''}
+                              ${isAlmost ? 'text-y2k-yellow border-y2k-yellow' : ''}
                               ${isWrong ? 'text-y2k-pink border-y2k-pink' : ''}
                               ${!submitted && isPastWord ? 'text-y2k-yellow border-y2k-yellow' : ''}
                               ${!submitted && !isPastWord ? 'text-y2k-cyan' : ''}
@@ -307,6 +361,7 @@ const GapMode = () => {
                                 {isWrong && (
                                     <span className="text-[10px] font-pixel text-y2k-lime mt-0.5">{word}</span>
                                 )}
+                                {isAlmost && <AlmostHint feedback={feedback} />}
                         </span>
                           );
                         }

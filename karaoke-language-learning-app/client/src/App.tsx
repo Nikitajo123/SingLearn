@@ -11,6 +11,7 @@ import NotFound from "./pages/NotFound.tsx";
 import Profile from '@/pages/Profile';
 import Classroom from '@/pages/Classroom';
 import OnboardingGate from '@/components/OnboardingGate';
+import Vocabulary from '@/pages/Vocabulary';
 
 const queryClient = new QueryClient();
 
@@ -28,6 +29,7 @@ const App = () => (
           <Route path="/gaps/:songId" element={<GapMode />} />
           <Route path="/profile" element={<Profile />} />
           <Route path="/class" element={<Classroom />} />
+          <Route path="/vocab" element={<Vocabulary />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </BrowserRouter>

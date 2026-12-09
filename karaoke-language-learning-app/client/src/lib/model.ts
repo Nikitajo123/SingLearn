@@ -6,6 +6,15 @@ import type { Timestamp } from 'firebase/firestore';
  */
 
 export type ExerciseMode = 'gap' | 'sing' | 'vocab';
+export type SchoolYear = 1 | 2 | 3 | 4;
+
+/** Jeziki pouka v slovenskih srednjih šolah (narodnostno mešana območja). */
+export const INSTRUCTION_LANGUAGES = [
+  { code: 'sl', name: 'slovenščina' },
+  { code: 'it', name: 'italijanščina' },
+  { code: 'hu', name: 'madžarščina' },
+  { code: 'other', name: 'drugo' },
+] as const;
 export type CefrLevel = 'A2' | 'B1' | 'B2';
 /** letnik srednje šole */
 export type Grade = 1 | 2 | 3 | 4;
@@ -19,6 +28,8 @@ export interface ExerciseResult {
   total: number;
   wrongWords: string[];
   durationSec: number;
+  /** težavnostna stopnja vaje (GapMode); član 3 da bonus XP za težjo stopnjo */
+  difficulty?: 'easy' | 'medium' | 'hard';
 }
 
 /** users/{uid} */
@@ -26,8 +37,8 @@ export interface UserDoc {
   uid: string;
   nickname: string;            // vzdevek
   email: string;
-  age: number | null;          // se zamenja z letnikom (naloga "Zmanjšati zbrane podatke")
-  nationality: string | null;  // se zamenja z jezikom pouka
+  schoolYear: SchoolYear | null;        // letnik (namesto starosti – minimizacija podatkov, GDPR)
+  instructionLanguage: string | null;   // jezik pouka (namesto narodnosti)
   targetLanguage: string | null;
   level: CefrLevel | null;
   grade: Grade | null;         // letnik 1–4 (uvodni vprašalnik, član 3)
@@ -39,6 +50,7 @@ export interface UserDoc {
   lastActivity: Timestamp | null;
   badges: string[];
   favorites: string[];
+  showOnLeaderboard: boolean;           // dijak se sam odloči za prikaz na lestvici (privzeto ne)
   createdAt: Timestamp;
 }
 
@@ -69,7 +81,19 @@ export interface ClassDoc {
   teacherUid: string;
   name: string;
   weeklyChallenge: string | null;
+  leaderboardEnabled: boolean; // učitelj vklopi lestvico razreda (privzeto izklopljena)
   createdAt: Timestamp;
+}
+
+/** classes/{classId}/leaderboard/{uid} – samo dijaki, ki so se odločili za prikaz */
+export interface LeaderboardEntry {
+  uid: string;
+  nickname: string;            // psevdonim (vzdevek), brez imena in e-pošte
+  xp: number;
+  streak: number;
+  attempts: number;
+  totalScore: number;          // vsota rezultatov → povprečje = totalScore / attempts
+  updatedAt: Timestamp;
 }
 
 /** vocab/{autoId} */
@@ -80,4 +104,5 @@ export interface VocabDoc {
   songId: string;
   box: number;                 // Leitnerjeva škatla 1–5
   nextReview: Timestamp;
+  context?: string | null;     // vrstica pesmi z besedo (član 2)
 }

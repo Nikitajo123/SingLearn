@@ -36,6 +36,7 @@ const Y2KHeader = () => {
         <nav aria-label="Glavna navigacija" className="hidden sm:flex items-center gap-1">
           <NavLink to="/" end className={navClass}>Domov</NavLink>
           {user && <NavLink to="/class" className={navClass}>Razred</NavLink>}
+          {user && <NavLink to="/vocab" className={navClass}>Besede</NavLink>}
           {user && <NavLink to="/profile" className={navClass}>Profil</NavLink>}
         </nav>
 

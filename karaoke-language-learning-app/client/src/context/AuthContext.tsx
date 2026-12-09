@@ -24,13 +24,15 @@ import {
   serverTimestamp,
   Timestamp,
   writeBatch,
+  deleteField,
 } from 'firebase/firestore';
 import { FirebaseError } from 'firebase/app';
 import { auth, db } from '@/lib/firebase';
 import { toast } from 'sonner';
-import type { UserDoc, AttemptDoc, ExerciseResult } from '@/lib/model';
+import type { UserDoc, AttemptDoc, ExerciseResult, SchoolYear } from '@/lib/model';
 import { applyResult, BADGES, type AttemptRecord, type Difficulty } from '@/lib/gamification';
 import type { LearnerProfile } from '@/lib/learnerProfile';
+import { recordLeaderboardAttempt, syncLeaderboardEntry } from '@/lib/leaderboard';
 
 export interface HistoryEntry {
   songId: string;
@@ -44,8 +46,8 @@ export interface User extends LearnerProfile {
   uid: string;
   username: string;
   email: string;
-  age: number;
-  nationality: string;
+  schoolYear: SchoolYear | null;
+  instructionLanguage: string | null;
   favorites: string[];
   history: HistoryEntry[];
   classId: string | null;
@@ -57,6 +59,7 @@ export interface User extends LearnerProfile {
   badges: string[];
   /** vsi poskusi (ne samo zadnjih 20) – za značke in graf napredka */
   attempts: AttemptRecord[];
+  showOnLeaderboard: boolean;
 }
 
 /** Dodatni podatki o vaji; difficulty doda član 2 (GapMode stopnje). */
@@ -67,13 +70,15 @@ interface AuthContextType {
   loading: boolean;
   login: (email: string, password: string) => Promise<string | null>;
   loginWithGoogle: () => Promise<string | null>;
-  register: (username: string, password: string, email: string, age: number, nationality: string) => Promise<string | null>;
+  register: (username: string, password: string, email: string, schoolYear: SchoolYear, instructionLanguage: string) => Promise<string | null>;
+  updateSchoolInfo: (schoolYear: SchoolYear, instructionLanguage: string) => Promise<void>;
   logout: () => Promise<void>;
   toggleFavorite: (songId: string) => void;
   addToHistory: (songId: string, correctGaps: number, totalGaps: number, extra?: ExtraResult) => void;
   setClassId: (classId: string | null) => void;
   /** Shrani učni profil iz uvodnega vprašalnika (jezik, raven, letnik, cilj). */
   updateLearnerProfile: (profile: LearnerProfile) => Promise<boolean>;
+  setShowOnLeaderboard: (value: boolean) => void;
 }
 
 const AuthContext = createContext<AuthContextType | null>(null);
@@ -85,8 +90,7 @@ const HISTORY_LIMIT = 20;
 interface LegacyData {
   favorites: string[];
   history: HistoryEntry[];
-  age?: number;
-  nationality?: string;
+  // stara verzija je hranila tudi starost in narodnost – teh NE selimo (minimizacija podatkov)
 }
 
 /** Stara verzija je hranila uporabnike z gesli v čistem besedilu. Gesla odstranimo, podatke obdržimo za selitev. */
@@ -145,13 +149,18 @@ const migrateLegacy = async (uid: string, data: LegacyData) => {
 
 // ---------- Firestore ----------
 
-const createUserDoc = async (fbUser: FirebaseUser, username: string, age: number | null, nationality: string | null) => {
+const createUserDoc = async (
+  fbUser: FirebaseUser,
+  username: string,
+  schoolYear: SchoolYear | null,
+  instructionLanguage: string | null,
+) => {
   const data: Omit<UserDoc, 'createdAt' | 'lastActivity'> & { createdAt: unknown; lastActivity: null } = {
     uid: fbUser.uid,
     nickname: username,
     email: fbUser.email ?? '',
-    age,
-    nationality,
+    schoolYear,
+    instructionLanguage,
     targetLanguage: null,
     level: null,
     grade: null,
@@ -163,6 +172,7 @@ const createUserDoc = async (fbUser: FirebaseUser, username: string, age: number
     lastActivity: null,
     badges: [],
     favorites: [],
+    showOnLeaderboard: false,
     createdAt: serverTimestamp(),
   };
   await setDoc(doc(db, 'users', fbUser.uid), data);
@@ -202,9 +212,15 @@ const loadUser = async (fbUser: FirebaseUser): Promise<User> => {
 
   if (!snap.exists()) {
     const legacy = takeLegacyData(fbUser.uid, username);
-    await createUserDoc(fbUser, username, legacy?.age ?? null, legacy?.nationality ?? null);
+    await createUserDoc(fbUser, username, null, null);
     if (legacy) await migrateLegacy(fbUser.uid, legacy);
     snap = await getDoc(ref);
+  }
+
+  // Računi iz prejšnje verzije: odstrani starost in narodnost (minimizacija podatkov)
+  const raw = snap.data() as Record<string, unknown>;
+  if ('age' in raw || 'nationality' in raw) {
+    await updateDoc(ref, { age: deleteField(), nationality: deleteField() });
   }
 
   const data = snap.data() as UserDoc;
@@ -213,8 +229,8 @@ const loadUser = async (fbUser: FirebaseUser): Promise<User> => {
     uid: fbUser.uid,
     username: data.nickname,
     email: data.email,
-    age: data.age ?? 0,
-    nationality: data.nationality ?? '',
+    schoolYear: data.schoolYear ?? null,
+    instructionLanguage: data.instructionLanguage ?? null,
     favorites: data.favorites ?? [],
     history,
     classId: data.classId ?? null,
@@ -228,6 +244,7 @@ const loadUser = async (fbUser: FirebaseUser): Promise<User> => {
     lastActivity: data.lastActivity?.toDate() ?? null,
     badges: data.badges ?? [],
     attempts,
+    showOnLeaderboard: data.showOnLeaderboard ?? false,
   };
 };
 
@@ -272,13 +289,13 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     return unsub;
   }, []);
 
-  const register = async (username: string, password: string, email: string, age: number, nationality: string) => {
+  const register = async (username: string, password: string, email: string, schoolYear: SchoolYear, instructionLanguage: string) => {
     registering.current = true;
     try {
       const cred = await createUserWithEmailAndPassword(auth, email, password);
       await updateProfile(cred.user, { displayName: username });
       const legacy = takeLegacyData(cred.user.uid, username);
-      await createUserDoc(cred.user, username, age, nationality);
+      await createUserDoc(cred.user, username, schoolYear, instructionLanguage);
       if (legacy) await migrateLegacy(cred.user.uid, legacy);
       setUser(await loadUser(cred.user));
       return null;
@@ -400,11 +417,29 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       streak: progress.streak,
       badges: progress.badges,
       lastActivity: serverTimestamp(),
-    }).catch(err => console.error('Napaka pri shranjevanju napredka', err));
+    })
+      .then(() => syncLeaderboardEntry(user.uid)) // XP in niz na lestvici razreda
+      .catch(err => console.error('Napaka pri shranjevanju napredka', err));
+
+    if (user.classId && user.showOnLeaderboard) {
+      recordLeaderboardAttempt(user.uid, user.classId, score)
+        .catch(err => console.error('Napaka pri posodobitvi lestvice', err));
+    }
+  };
+
+  const updateSchoolInfo = async (schoolYear: SchoolYear, instructionLanguage: string) => {
+    if (!user) return;
+    await updateDoc(doc(db, 'users', user.uid), { schoolYear, instructionLanguage });
+    setUser({ ...user, schoolYear, instructionLanguage });
   };
 
   const setClassId = (classId: string | null) => {
-    setUser(prev => (prev ? { ...prev, classId } : prev));
+    // ob menjavi razreda je dijak odjavljen z lestvice
+    setUser(prev => (prev ? { ...prev, classId, showOnLeaderboard: false } : prev));
+  };
+
+  const setShowOnLeaderboard = (value: boolean) => {
+    setUser(prev => (prev ? { ...prev, showOnLeaderboard: value } : prev));
   };
 
   const updateLearnerProfile = async (profile: LearnerProfile) => {
@@ -420,7 +455,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, loginWithGoogle, register, logout, toggleFavorite, addToHistory, setClassId, updateLearnerProfile }}>
+    <AuthContext.Provider value={{ user, loading, login, loginWithGoogle, register, logout, toggleFavorite, addToHistory, setClassId, setShowOnLeaderboard, updateSchoolInfo, updateLearnerProfile }}>
       {children}
     </AuthContext.Provider>
   );

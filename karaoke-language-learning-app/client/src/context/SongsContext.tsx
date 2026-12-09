@@ -21,8 +21,10 @@ export const SongsProvider = ({ children }: { children: ReactNode }) => {
           setState({ songs: localSongs, source: 'local' });
         } else {
           const order = localSongs.map(s => s.id);
-          const list = snap.docs
-            .map(d => ({ ...(d.data() as Song), id: d.id }))
+          const fromFirestore = snap.docs.map(d => ({ ...(d.data() as Song), id: d.id }));
+          // pesmi, ki so v songs.ts, a še niso uvožene v Firestore, pokažemo iz lokalne datoteke
+          const ids = new Set(fromFirestore.map(s => s.id));
+          const list = [...fromFirestore, ...localSongs.filter(s => !ids.has(s.id))]
             .sort((a, b) => {
               const ia = order.indexOf(a.id), ib = order.indexOf(b.id);
               return (ia === -1 ? 999 : ia) - (ib === -1 ? 999 : ib);

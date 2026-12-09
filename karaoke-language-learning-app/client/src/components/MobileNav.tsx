@@ -1,5 +1,5 @@
 import { NavLink } from 'react-router-dom';
-import { Home, LogIn, User, Users, type LucideIcon } from 'lucide-react';
+import { BookOpen, Home, LogIn, User, Users, type LucideIcon } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 
 /** Spodnja navigacija na telefonu (pod 640 px). Na večjih zaslonih je navigacija v glavi. */
@@ -24,13 +24,14 @@ const MobileNav = ({ onLogin }: { onLogin: () => void }) => {
   return (
     <nav
       aria-label="Glavna navigacija"
-      className="sm:hidden fixed bottom-0 inset-x-0 z-40 bg-card/95 backdrop-blur border-t-2 border-border grid grid-cols-3"
+      className={`sm:hidden fixed bottom-0 inset-x-0 z-40 bg-card/95 backdrop-blur border-t-2 border-border grid ${user ? 'grid-cols-4' : 'grid-cols-3'}`}
       style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
     >
       {item('/', 'Domov', Home)}
       {user ? (
         <>
           {item('/class', 'Razred', Users)}
+          {item('/vocab', 'Besede', BookOpen)}
           {item('/profile', 'Profil', User)}
         </>
       ) : (

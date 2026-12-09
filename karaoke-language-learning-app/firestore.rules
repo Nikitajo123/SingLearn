@@ -35,6 +35,13 @@ service cloud.firestore {
       return get(/databases/$(database)/documents/users/$(request.auth.uid));
     }
 
+    // minimizacija podatkov (GDPR): starosti in narodnosti ne hranimo, letnik je 1–4
+    function minimalUserData() {
+      return !request.resource.data.keys().hasAny(['age', 'nationality'])
+        && (request.resource.data.get('schoolYear', null) == null
+            || request.resource.data.schoolYear in [1, 2, 3, 4]);
+    }
+
     // spremenjena so samo navedena polja
     function onlyChanges(fields) {
       return request.resource.data.diff(resource.data).affectedKeys().hasOnly(fields);
@@ -48,7 +55,9 @@ service cloud.firestore {
         && request.resource.data.uid == uid
         && request.resource.data.role == 'student'
         && request.resource.data.classId == null
-        && request.resource.data.xp == 0;
+        && request.resource.data.xp == 0
+        && request.resource.data.get('showOnLeaderboard', false) == false
+        && minimalUserData();
 
       // uid, e-pošte in datuma nastanka ni mogoče spremeniti;
       // classId je lahko null ali obstoječ razred
@@ -57,6 +66,8 @@ service cloud.firestore {
         && request.resource.data.email == resource.data.email
         && request.resource.data.createdAt == resource.data.createdAt
         && request.resource.data.role in ['student', 'teacher']
+        && request.resource.data.get('showOnLeaderboard', false) is bool
+        && minimalUserData()
         && (request.resource.data.classId == null
             || exists(/databases/$(database)/documents/classes/$(request.resource.data.classId)));
 
@@ -107,11 +118,40 @@ service cloud.firestore {
         && request.resource.data.code is string
         && request.resource.data.code.size() == 6;
 
-      // učitelj lahko spremeni ime in tedenski izziv, ne pa kode ali lastnika
+      // učitelj lahko spremeni ime, tedenski izziv in vklop lestvice, ne pa kode ali lastnika
       allow update: if isTeacherOf(classId)
-        && onlyChanges(['name', 'weeklyChallenge']);
+        && onlyChanges(['name', 'weeklyChallenge', 'leaderboardEnabled'])
+        && request.resource.data.get('leaderboardEnabled', false) is bool;
 
       allow delete: if isTeacherOf(classId);
+
+      // ---------- lestvica razreda ----------
+      // berejo: učitelj vedno, člani razreda samo, če je lestvica vklopljena
+      // piše: samo dijak sam, samo če je član razreda in se je sam vpisal (showOnLeaderboard)
+      match /leaderboard/{uid} {
+        function userAfter() {
+          return getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+        }
+
+        allow read: if isTeacherOf(classId)
+          || (signedIn()
+              && myUser().data.get('classId', null) == classId
+              && classDoc(classId).data.get('leaderboardEnabled', false) == true);
+
+        allow create, update: if isSelf(uid)
+          && userAfter().classId == classId
+          && userAfter().showOnLeaderboard == true
+          && request.resource.data.uid == uid
+          && request.resource.data.nickname == userAfter().nickname
+          && request.resource.data.keys().hasOnly(
+               ['uid', 'nickname', 'xp', 'streak', 'attempts', 'totalScore', 'updatedAt'])
+          && request.resource.data.attempts is int
+          && request.resource.data.totalScore is int
+          && request.resource.data.totalScore <= request.resource.data.attempts * 100;
+
+        // izpis z lestvice ali odstranitev s strani učitelja
+        allow delete: if isSelf(uid) || isTeacherOf(classId);
+      }
     }
 
     // ---------- classCodes (koda → razred) ----------

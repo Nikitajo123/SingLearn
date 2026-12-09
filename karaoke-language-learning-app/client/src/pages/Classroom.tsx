@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import Y2KHeader from '@/components/Y2KHeader';
 import Y2KFooter from '@/components/Y2KFooter';
+import LeaderboardTable from '@/components/LeaderboardTable';
+import { setLeaderboardEnabled, setLeaderboardOptIn } from '@/lib/leaderboard';
 import {
   createClass,
   getTeacherClasses,
@@ -17,7 +19,7 @@ const inputCls = 'w-full bevel-box-inset px-3 py-2 font-retro text-y2k-cyan bg-b
 const btnCls = 'bevel-box px-3 py-2 font-pixel text-[9px] transition-colors disabled:opacity-50';
 
 const Classroom = () => {
-  const { user, loading, setClassId } = useAuth();
+  const { user, loading, setClassId, setShowOnLeaderboard } = useAuth();
 
   const [teacherClasses, setTeacherClasses] = useState<ClassWithId[]>([]);
   const [studentClass, setStudentClass] = useState<ClassWithId | null>(null);
@@ -29,6 +31,7 @@ const Classroom = () => {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [ready, setReady] = useState(false);
+  const [lbRefresh, setLbRefresh] = useState(0);
 
   // Naloži razrede, ki jih uporabnik vodi, in razred, v katerega je včlanjen
   useEffect(() => {
@@ -79,7 +82,7 @@ const Classroom = () => {
     if (!user) return;
     setBusy(true);
     try {
-      await leaveClass(user.uid);
+      await leaveClass(user.uid, user.classId);
       setStudentClass(null);
       setClassId(null);
     } catch (err) {
@@ -103,6 +106,38 @@ const Classroom = () => {
     } catch (err) {
       console.error(err);
       setError('Razreda ni bilo mogoče ustvariti.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleOptIn = async (optIn: boolean) => {
+    if (!user || !studentClass) return;
+    setBusy(true);
+    try {
+      await setLeaderboardOptIn(user.uid, studentClass.id, optIn);
+      setShowOnLeaderboard(optIn);
+      setLbRefresh(k => k + 1);
+    } catch (err) {
+      console.error(err);
+      setError('Nastavitve lestvice ni bilo mogoče shraniti.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleToggleLeaderboard = async () => {
+    if (!selected) return;
+    const enabled = !selected.leaderboardEnabled;
+    setBusy(true);
+    try {
+      await setLeaderboardEnabled(selected.id, enabled);
+      const updated = { ...selected, leaderboardEnabled: enabled };
+      setSelected(updated);
+      setTeacherClasses(prev => prev.map(c => (c.id === updated.id ? updated : c)));
+    } catch (err) {
+      console.error(err);
+      setError('Lestvice ni bilo mogoče vklopiti/izklopiti.');
     } finally {
       setBusy(false);
     }
@@ -138,7 +173,31 @@ const Classroom = () => {
                     IZSTOPI
                   </button>
                 </div>
-              ) : (
+              ) : null}
+
+              {studentClass && (
+                <div className="space-y-2 pt-2 border-t border-border">
+                  <h4 className="font-pixel text-[9px] text-y2k-yellow">🏆 LESTVICA RAZREDA</h4>
+                  {studentClass.leaderboardEnabled ? (
+                    <>
+                      <label className="flex items-center gap-2 font-retro text-y2k-cyan cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={user.showOnLeaderboard}
+                          disabled={busy}
+                          onChange={e => handleOptIn(e.target.checked)}
+                        />
+                        Prikaži me na lestvici (samo z vzdevkom »{user.username}«)
+                      </label>
+                      <LeaderboardTable classId={studentClass.id} highlightUid={user.uid} refreshKey={lbRefresh} />
+                    </>
+                  ) : (
+                    <p className="font-retro text-muted-foreground">Učitelj lestvice za ta razred ni vklopil.</p>
+                  )}
+                </div>
+              )}
+
+              {studentClass ? null : (
                 <div className="flex gap-2 flex-wrap">
                   <input
                     value={joinCode}
@@ -190,6 +249,20 @@ const Classroom = () => {
                     Koda za pridružitev:{' '}
                     <span className="font-pixel text-sm text-y2k-yellow tracking-widest select-all">{selected.code}</span>
                   </p>
+
+                  <div className="flex items-center gap-3 flex-wrap">
+                    <span className="font-retro text-y2k-cyan">
+                      🏆 Lestvica razreda: {selected.leaderboardEnabled ? 'vklopljena' : 'izklopljena'}
+                    </span>
+                    <button
+                      onClick={handleToggleLeaderboard}
+                      disabled={busy}
+                      className={`${btnCls} ${selected.leaderboardEnabled ? 'text-y2k-pink' : 'text-y2k-lime'} hover:text-y2k-yellow`}
+                    >
+                      {selected.leaderboardEnabled ? 'IZKLOPI' : 'VKLOPI'}
+                    </button>
+                  </div>
+                  {selected.leaderboardEnabled && <LeaderboardTable classId={selected.id} />}
 
                   {progress === null ? (
                     <p className="font-pixel text-[9px] text-muted-foreground">NALAGANJE NAPREDKA ...</p>
