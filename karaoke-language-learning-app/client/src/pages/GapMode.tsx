@@ -23,6 +23,7 @@ function AlmostHint({ feedback }: { feedback: AnswerFeedback }) {
       </span>
   );
 }
+import { addWrongWords, type WrongWord } from '@/lib/vocab';
 import { pickGaps, DIFFICULTY_LABELS, DIFFICULTY_HINTS, type GapDifficulty } from '@/lib/gaps';
 
 const newSeed = () => Math.floor(Math.random() * 1e9);
@@ -126,12 +127,16 @@ const GapMode = () => {
   let totalGaps = 0;
   let correctGaps = 0;
   const wrongWords: string[] = [];
+  const wrongItems: WrongWord[] = [];
   gapData.forEach(line => {
     line.gapIndices.forEach(gi => {
       totalGaps++;
       const key = `${line.lineIdx}-${gi}`;
       if (isAccepted(checkAnswer(answers[key] || '', line.words[gi]))) correctGaps++;
-      else wrongWords.push(normalizeWord(line.words[gi]));
+      else {
+        wrongWords.push(normalizeWord(line.words[gi]));
+        wrongItems.push({ word: line.words[gi], context: line.text, translation: line.translation ?? null });
+      }
     });
   });
 
@@ -144,6 +149,9 @@ const GapMode = () => {
         wrongWords: [...new Set(wrongWords)],   // napačne besede gredo kasneje v Besedni zaklad
         durationSec: Math.round((Date.now() - startedAt.current) / 1000),
       });
+      // napačne besede gredo v osebni slovarček (način Besedni zaklad)
+      addWrongWords(user.uid, song.id, wrongItems)
+        .catch(err => console.error('Napaka pri shranjevanju v slovarček', err));
     }
   };
 
