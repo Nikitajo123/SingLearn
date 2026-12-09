@@ -4,6 +4,8 @@ import { useSongs } from '@/context/SongsContext';
 import { useAudioUrl } from '@/hooks/use-audio-url';
 import Y2KHeader from '@/components/Y2KHeader';
 import Y2KFooter from '@/components/Y2KFooter';
+import { useAuth } from '@/context/AuthContext';
+import { speechLang, scoreLine, lineAt, summarizeSinging, PLAYBACK_SPEEDS, LINE_PASS_SCORE } from '@/lib/sing';
 
 const SingMode = () => {
   const { songId } = useParams();
@@ -15,6 +17,13 @@ const SingMode = () => {
   const [isListening, setIsListening] = useState(false);
   const [transcript, setTranscript] = useState('');
   const [scores, setScores] = useState<Record<number, number>>({});
+  const [missed, setMissed] = useState<Record<number, string[]>>({});
+  const [speed, setSpeed] = useState<number>(1);
+  const { user, addToHistory } = useAuth();
+  // kopije stanja v ref-ih, da jih handleStop prebere tudi iz časovnika
+  const scoresRef = useRef<Record<number, number>>({});
+  const missedRef = useRef<Record<number, string[]>>({});
+  const savedRef = useRef(false);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const startTimeRef = useRef<number>(0);
   const recognitionRef = useRef<any>(null);
@@ -51,17 +60,8 @@ const SingMode = () => {
     fullTranscriptRef.current = '';
     consumedLengthRef.current = 0;
 
-    const langMap: Record<string, string> = {
-      es: 'es-ES',
-      fr: 'fr-FR',
-      ja: 'ja-JP',
-      ko: 'ko-KR',
-      pt: 'pt-BR',
-      de: 'de-DE',
-      en: 'en-US',
-      sl: 'sl-SI'
-    };
-    recognition.lang = langMap[song?.language || 'en'] || 'en-US';
+    // jezik prepoznavanja govora = jezik pesmi (es-ES, sl-SI …), privzeto en-US
+    recognition.lang = speechLang(song?.language);
     console.log("Speech recognition language set to:", recognition.lang);
     recognition.onresult = (event: any) => {
       let full = '';
@@ -143,24 +143,25 @@ const SingMode = () => {
     lyricsContainerRef.current?.scrollTo({ top: 0, behavior: 'auto' });
     setTranscript('');
     setScores({});
+    setMissed({});
+    scoresRef.current = {};
+    missedRef.current = {};
+    savedRef.current = false;
     fullTranscriptRef.current = '';
     consumedLengthRef.current = 0;
     startTimeRef.current = Date.now();
 
     startListening();
 
+    const times = song.lyrics.map(l => l.time);
     timerRef.current = setInterval(() => {
-      const elapsed = (Date.now() - startTimeRef.current) / 1000;
+      // čas vzamemo iz predvajalnika, zato besedilo sledi tudi pri počasnejšem predvajanju in ponavljanju vrstice
+      const audio = audioRef.current;
+      const elapsed = audio && audio.readyState > 0
+          ? audio.currentTime
+          : ((Date.now() - startTimeRef.current) / 1000) * audioSpeed();
 
-      let lineIndex = -1;
-
-      for (let i = song.lyrics.length - 1; i >= 0; i--) {
-        if (song.lyrics[i].time <= elapsed) {
-          lineIndex = i;
-          break;
-        }
-      }
-
+      const lineIndex = lineAt(times, elapsed);
       if (lineIndex >= 0) setCurrentLine(lineIndex);
 
       if (elapsed > song.lyrics[song.lyrics.length - 1].time + 8) {
@@ -169,8 +170,35 @@ const SingMode = () => {
     }, 200);
   };
 
+  const audioSpeed = () => audioRef.current?.playbackRate || 1;
+
+  /** Oceni vrstico in si zapomni manjkajoče besede. */
+  const recordLine = (lineIdx: number, spoken: string) => {
+    if (!song || !spoken) return;
+    const result = scoreLine(song.lyrics[lineIdx].text, spoken);
+    scoresRef.current = { ...scoresRef.current, [lineIdx]: result.score };
+    missedRef.current = { ...missedRef.current, [lineIdx]: result.missed };
+    setScores(scoresRef.current);
+    setMissed(missedRef.current);
+  };
+
   const handleStop = useCallback(() => {
     if (timerRef.current) clearInterval(timerRef.current);
+
+    // oceni še zadnjo vrstico in shrani rezultat (ExerciseResult, mode 'sing')
+    if (isPlayingRef.current && song) {
+      const lastText = fullTranscriptRef.current.slice(consumedLengthRef.current).trim();
+      recordLine(prevLineRef.current, lastText);
+      const { correct, total } = summarizeSinging(scoresRef.current);
+      if (user && total > 0 && !savedRef.current) {
+        savedRef.current = true;
+        addToHistory(song.id, correct, total, {
+          mode: 'sing',
+          wrongWords: [...new Set(Object.values(missedRef.current).flat())],
+          durationSec: Math.round((Date.now() - startTimeRef.current) / 1000),
+        });
+      }
+    }
 
     // stop audio
     if (audioRef.current) {
@@ -182,7 +210,26 @@ const SingMode = () => {
     isPlayingRef.current = false;
 
     stopListening();
-  }, [stopListening]);
+  }, [stopListening, song, user, addToHistory]);
+
+  /** Skoči na začetek vrstice (ponovi vrstico ali se vrni na prejšnjo). */
+  const seekToLine = (lineIdx: number) => {
+    if (!song || !isPlaying) return;
+    const i = Math.max(0, Math.min(lineIdx, song.lyrics.length - 1));
+    const t = Math.max(0, song.lyrics[i].time - 0.3);
+    if (audioRef.current) audioRef.current.currentTime = t;
+    startTimeRef.current = Date.now() - (t * 1000) / audioSpeed();
+    // ta vrstica se oceni na novo, staro besedilo govora ne šteje več
+    consumedLengthRef.current = fullTranscriptRef.current.length;
+    setTranscript('');
+    prevLineRef.current = i;
+    setCurrentLine(i);
+  };
+
+  // hitrost predvajanja (1× ali 0,75×)
+  useEffect(() => {
+    if (audioRef.current) audioRef.current.playbackRate = speed;
+  }, [speed, audioUrl]);
 
   useEffect(() => {
     return () => {
@@ -218,26 +265,8 @@ const SingMode = () => {
     // if we moved to a new line → score the previous one
     if (currentLine !== prevLine) {
       if (transcript) {
-        const expected = song.lyrics[prevLine].text
-            .toLowerCase()
-            .replace(/[^\w\s]/g, '');
-
-        const spoken = transcript
-            .toLowerCase()
-            .replace(/[^\w\s]/g, '');
-
-        const expectedWords = expected.split(/\s+/);
-        const spokenWords = spoken.split(/\s+/);
-
-        const matches = expectedWords.filter(w =>
-            spokenWords.includes(w)
-        ).length;
-
-        const score = Math.round((matches / expectedWords.length) * 100);
-
-        setScores(prev => ({ ...prev, [prevLine]: score }));
-
-        console.log(`Auto score line ${prevLine}:`, score);
+        // Unicode normalizacija in toleranca kot v GapMode (lib/sing.ts)
+        recordLine(prevLine, transcript);
       }
 
       // Everything heard so far belongs to the previous line(s);
@@ -324,11 +353,37 @@ const SingMode = () => {
                   <button onClick={handleStop} className="bevel-box px-6 py-2 font-pixel text-[10px] text-y2k-pink hover:text-y2k-yellow transition-colors">
                     ■ USTAVI
                   </button>
+                  <button onClick={() => seekToLine(currentLine - 1)} disabled={currentLine === 0}
+                          className="bevel-box px-3 py-2 font-pixel text-[9px] text-y2k-cyan hover:text-y2k-yellow disabled:opacity-50 transition-colors">
+                    ⏮ PREJŠNJA
+                  </button>
+                  <button onClick={() => seekToLine(currentLine)}
+                          className="bevel-box px-3 py-2 font-pixel text-[9px] text-y2k-cyan hover:text-y2k-yellow transition-colors">
+                    🔁 PONOVI VRSTICO
+                  </button>
                 </>
             )}
             {isListening && (
                 <span className="font-pixel text-[8px] text-y2k-pink blink">● POSLUŠAM</span>
             )}
+          </div>
+
+          {/* Hitrost predvajanja */}
+          <div className="bevel-box p-3 mb-4 flex items-center justify-center gap-2 flex-wrap">
+            <span className="font-pixel text-[9px] text-y2k-yellow">HITROST:</span>
+            {PLAYBACK_SPEEDS.map(s => (
+                <button
+                    key={s}
+                    onClick={() => setSpeed(s)}
+                    aria-pressed={speed === s}
+                    className={`bevel-box px-3 py-1 font-pixel text-[9px] transition-colors ${
+                        speed === s ? 'text-y2k-yellow border-y2k-yellow' : 'text-muted-foreground hover:text-y2k-cyan'
+                    }`}
+                >
+                  {s === 1 ? '1×' : '0,75×'}
+                </button>
+            ))}
+            <span className="font-retro text-sm text-muted-foreground">počasneje = lažje slediti besedilu</span>
           </div>
 
           {/* Lyrics + transcript (transcript sits directly under the lyrics) */}
@@ -362,6 +417,9 @@ const SingMode = () => {
                         }`}>
                     TOČK: {scores[i]}%
                   </span>
+                    )}
+                    {scores[i] !== undefined && scores[i] < LINE_PASS_SCORE && (missed[i]?.length ?? 0) > 0 && (
+                        <p className="font-retro text-xs text-y2k-pink">manjka: {missed[i].join(', ')}</p>
                     )}
                   </div>
               )) : (
