@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Check } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { LANGUAGES } from '@/data/songs';
-import { GOALS, GRADES, LEVELS, type LearnerProfile } from '@/lib/learnerProfile';
+import { GOALS, SCHOOL_YEARS, LEVELS, type LearnerProfile } from '@/lib/learnerProfile';
 
 /**
  * Uvodni vprašalnik (Član 3): 3 kratki koraki – jezik in letnik, raven, cilj.
@@ -53,7 +53,7 @@ const Onboarding = ({ onClose, onDone }: Props) => {
   const [profile, setProfile] = useState<LearnerProfile>({
     targetLanguage: user?.targetLanguage ?? null,
     level: user?.level ?? null,
-    grade: user?.grade ?? null,
+    schoolYear: user?.schoolYear ?? null,
     goal: user?.goal ?? null,
   });
   const [saving, setSaving] = useState(false);
@@ -72,7 +72,7 @@ const Onboarding = ({ onClose, onDone }: Props) => {
     setProfile(p => ({ ...p, [key]: value }));
 
   const stepComplete = [
-    !!profile.targetLanguage && !!profile.grade,
+    !!profile.targetLanguage && !!profile.schoolYear,
     !!profile.level,
     !!profile.goal,
   ][step];
@@ -133,13 +133,13 @@ const Onboarding = ({ onClose, onDone }: Props) => {
             <fieldset className="flex flex-col gap-2">
               <legend className="font-semibold text-foreground mb-2">V katerem letniku si?</legend>
               <div className="grid grid-cols-4 gap-2">
-                {GRADES.map(g => (
+                {SCHOOL_YEARS.map(g => (
                   <label key={g}
                     className={`grid place-items-center min-h-12 rounded-2xl border-2 bg-card font-semibold cursor-pointer ${
-                      profile.grade === g ? 'border-y2k-purple text-y2k-purple' : 'border-border text-foreground'
+                      profile.schoolYear === g ? 'border-y2k-purple text-y2k-purple' : 'border-border text-foreground'
                     }`}
                   >
-                    <input type="radio" name="grade" value={g} checked={profile.grade === g} onChange={() => set('grade', g)} className="sr-only" />
+                    <input type="radio" name="schoolYear" value={g} checked={profile.schoolYear === g} onChange={() => set('schoolYear', g)} className="sr-only" />
                     {g}.
                   </label>
                 ))}

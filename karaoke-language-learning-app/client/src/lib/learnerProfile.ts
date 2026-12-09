@@ -1,4 +1,4 @@
-import type { CefrLevel, Grade, LearningGoal } from './model';
+import type { CefrLevel, LearningGoal, SchoolYear } from './model';
 
 /**
  * Učni profil dijaka (Član 3): kar izbere v uvodnem vprašalniku.
@@ -7,11 +7,12 @@ import type { CefrLevel, Grade, LearningGoal } from './model';
 export interface LearnerProfile {
   targetLanguage: string | null;
   level: CefrLevel | null;
-  grade: Grade | null;
+  /** letnik – isto polje kot pri registraciji (član 1) */
+  schoolYear: SchoolYear | null;
   goal: LearningGoal | null;
 }
 
-export const GRADES: Grade[] = [1, 2, 3, 4];
+export const SCHOOL_YEARS: SchoolYear[] = [1, 2, 3, 4];
 
 export const LEVELS: { value: CefrLevel; name: string; canDo: string }[] = [
   { value: 'A2', name: 'Osnove', canDo: 'Razumem preproste stavke in pogoste besede, npr. o sebi, družini in šoli.' },
@@ -27,13 +28,12 @@ export const GOALS: { value: LearningGoal; name: string; description: string }[]
 
 /** Vprašalnik prikažemo, dokler manjka katerikoli podatek. */
 export function needsOnboarding(p: LearnerProfile): boolean {
-  return !p.targetLanguage || !p.level || !p.grade || !p.goal;
+  return !p.targetLanguage || !p.level || !p.schoolYear || !p.goal;
 }
 
-/** Kratek opis za profil, npr. "3. letnik · španščina · B1 · cilj: matura". */
+/** Kratek opis za profil, npr. "španščina · B1 · cilj: matura" (letnik je v profilu prikazan posebej). */
 export function describeProfile(p: LearnerProfile, languageName: (code: string) => string): string {
   const parts: string[] = [];
-  if (p.grade) parts.push(`${p.grade}. letnik`);
   if (p.targetLanguage) parts.push(languageName(p.targetLanguage));
   if (p.level) parts.push(p.level);
   const goal = GOALS.find(g => g.value === p.goal);

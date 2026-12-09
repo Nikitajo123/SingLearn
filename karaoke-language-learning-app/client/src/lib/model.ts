@@ -16,8 +16,6 @@ export const INSTRUCTION_LANGUAGES = [
   { code: 'other', name: 'drugo' },
 ] as const;
 export type CefrLevel = 'A2' | 'B1' | 'B2';
-/** letnik srednje šole */
-export type Grade = 1 | 2 | 3 | 4;
 /** cilj učenja, izbran v uvodnem vprašalniku */
 export type LearningGoal = 'matura' | 'ocena' | 'zabava';
 
@@ -41,7 +39,6 @@ export interface UserDoc {
   instructionLanguage: string | null;   // jezik pouka (namesto narodnosti)
   targetLanguage: string | null;
   level: CefrLevel | null;
-  grade: Grade | null;         // letnik 1–4 (uvodni vprašalnik, član 3)
   goal: LearningGoal | null;   // matura / ocena / zabava
   classId: string | null;      // razred, v katerega je dijak včlanjen
   role: 'student' | 'teacher';
