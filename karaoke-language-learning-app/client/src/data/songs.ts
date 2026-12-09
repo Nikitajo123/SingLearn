@@ -1,3 +1,4 @@
+import { publicDomainSongs } from './publicDomainSongs';
 
 export interface Song {
   id: string;
@@ -31,6 +32,7 @@ export const LANGUAGES = [
   { code: 'pt', name: 'portugalščina', flag: '🇧🇷' },
   { code: 'de', name: 'nemščina', flag: '🇩🇪' },
   { code: 'en', name: 'angleščina', flag: '🇺🇸' },
+  { code: 'it', name: 'italijanščina', flag: '🇮🇹' },
 ];
 
 export const songs: Song[] = [
@@ -43,6 +45,8 @@ export const songs: Song[] = [
   difficulty: 'medium',
   bpm: 89,
   genre: 'Pop Latino',
+  level: 'B1',
+  lyricsLicense: 'Avtorsko zaščiteno (v javni različici samo odlomki)',
   audioUrl: '/src/assets/audio/despacito.mp3',
   lyrics: [
     { time: 41.35,  text: 'Sí, sabes que ya llevo un rato mirándote',                  translation: "Yes, you know I've been looking at you for a while" },
@@ -128,6 +132,8 @@ export const songs: Song[] = [
     difficulty: 'easy',
     bpm: 72,
     genre: 'Pop',
+    level: 'B1',
+    lyricsLicense: 'Avtorsko zaščiteno (v javni različici samo odlomki)',
     audioUrl: '/src/assets/audio/die-with-a-smile.mp3',
     lyrics: [
       { time: 8.63,  text: "I, I just woke up from a dream",                                    translation: "" },
@@ -186,6 +192,7 @@ export const songs: Song[] = [
     difficulty: 'medium',
     bpm: 160,
     genre: 'Pop',
+    level: 'A2',
     schoolGroup: 'Lower Primary',
     ageRange: '7-9',
     lyricsSource: 'https://www.youtube.com/watch?v=ZbZSe6N_BXs',
@@ -263,6 +270,8 @@ export const songs: Song[] = [
     difficulty: 'medium',
     bpm: 115,
     genre: 'Pop',
+    level: 'A2',
+    lyricsLicense: 'Avtorsko zaščiteno (v javni različici samo odlomki)',
     schoolGroup: 'Upper Primary',
     ageRange: '9–12',
     lyrics: [
@@ -346,6 +355,8 @@ export const songs: Song[] = [
     difficulty: 'medium',
     bpm: 88,
     genre: 'Pop Rock',
+    level: 'B1',
+    lyricsLicense: 'Avtorsko zaščiteno (v javni različici samo odlomki)',
     schoolGroup: 'Lower Secondary',
     ageRange: '12–15',
     lyrics: [
@@ -412,4 +423,6 @@ export const songs: Song[] = [
     ]
   },
 
+  // pesmi v javni domeni (glej publicDomainSongs.ts)
+  ...publicDomainSongs,
 ];
