@@ -90,7 +90,7 @@ const Profile = () => {
           <div className="flex justify-between items-start flex-wrap gap-3">
             <div>
               <h2 className="font-pixel text-sm text-y2k-yellow">👾 {user.username}</h2>
-              <p className="font-retro text-y2k-cyan mt-1">{user.email}</p>
+              <p className="text-y2k-cyan mt-1">{user.email}</p>
               <p className="text-muted-foreground text-sm">
                 {needsOnboarding(user)
                   ? 'Učni profil še ni izpolnjen.'
@@ -109,7 +109,7 @@ const Profile = () => {
                   <select
                     value={yearInput}
                     onChange={e => setYearInput(e.target.value)}
-                    className="bevel-box-inset px-2 py-1 font-retro text-y2k-cyan bg-background focus:outline-none cursor-pointer"
+                    className="bevel-box-inset px-2 py-1 text-y2k-cyan bg-background focus:outline-none cursor-pointer"
                   >
                     <option value="">Letnik ...</option>
                     {[1, 2, 3, 4].map(y => <option key={y} value={y}>{y}. letnik</option>)}
@@ -117,23 +117,23 @@ const Profile = () => {
                   <select
                     value={langInput}
                     onChange={e => setLangInput(e.target.value)}
-                    className="bevel-box-inset px-2 py-1 font-retro text-y2k-cyan bg-background focus:outline-none cursor-pointer"
+                    className="bevel-box-inset px-2 py-1 text-y2k-cyan bg-background focus:outline-none cursor-pointer"
                   >
                     {INSTRUCTION_LANGUAGES.map(l => <option key={l.code} value={l.code}>{l.name}</option>)}
                   </select>
-                  <button onClick={saveSchool} className="bevel-box px-2 py-1 font-pixel text-[8px] text-y2k-lime hover:text-y2k-yellow">
+                  <button onClick={saveSchool} className="bevel-box px-2 py-1 font-semibold text-sm text-y2k-lime hover:text-y2k-yellow">
                     SHRANI
                   </button>
                 </div>
               ) : (
-                <p className="font-retro text-muted-foreground text-sm">
+                <p className="text-muted-foreground text-sm">
                   {user.schoolYear
                     ? `${user.schoolYear}. letnik · jezik pouka: ${langName(user.instructionLanguage)}`
                     : 'Letnik ni nastavljen'}{' '}
                   <button onClick={startEditSchool} className="text-y2k-cyan hover:text-y2k-yellow">✎ uredi</button>
                 </p>
               )}
-              <p className="font-retro text-sm mt-1">
+              <p className="text-sm mt-1">
                 <span className="text-y2k-lime">{user.history.length}</span>
                 <span className="text-muted-foreground"> odigranih pesmi · </span>
                 <span className="text-y2k-yellow">{user.favorites.length}</span>
@@ -142,7 +142,7 @@ const Profile = () => {
             </div>
             <button
               onClick={handleLogout}
-              className="bevel-box px-3 py-1 font-pixel text-[9px] text-y2k-pink hover:text-y2k-yellow transition-colors"
+              className="bevel-box px-3 py-1 font-semibold text-sm text-y2k-pink hover:text-y2k-yellow transition-colors"
             >
               ODJAVA
             </button>
@@ -153,7 +153,7 @@ const Profile = () => {
         <section className="grid grid-cols-1 sm:grid-cols-3 gap-3" aria-label="Napredek">
           <div className="bevel-box p-4 sm:col-span-1">
             <div className="flex items-baseline justify-between">
-              <h3 className="font-pixel text-[10px] text-y2k-purple">RAVEN</h3>
+              <h3 className="font-pixel text-xs text-y2k-purple">RAVEN</h3>
               <span className="font-pixel text-lg text-y2k-purple">{level.level}</span>
             </div>
             <div
@@ -177,7 +177,7 @@ const Profile = () => {
               aria-hidden
             />
             <div>
-              <h3 className="font-pixel text-[10px] text-y2k-orange">NIZ</h3>
+              <h3 className="font-pixel text-xs text-y2k-orange">NIZ</h3>
               <p className="text-2xl font-semibold leading-tight">
                 {streak} {streak === 1 ? 'dan' : streak === 2 ? 'dneva' : streak <= 4 && streak > 0 ? 'dnevi' : 'dni'}
               </p>
@@ -188,7 +188,7 @@ const Profile = () => {
           </div>
 
           <div className="bevel-box p-4">
-            <h3 className="font-pixel text-[10px] text-y2k-lime">XP</h3>
+            <h3 className="font-pixel text-xs text-y2k-lime">XP</h3>
             <p className="text-2xl font-semibold leading-tight mt-1">{user.xp}</p>
             <p className="text-sm text-muted-foreground">+{weekXp} ta teden</p>
           </div>
@@ -196,7 +196,7 @@ const Profile = () => {
 
         {/* Graf napredka po tednih */}
         <section className="bevel-box p-4" aria-labelledby="weekly-heading">
-          <h3 id="weekly-heading" className="font-pixel text-[10px] text-y2k-cyan mb-3">NAPREDEK PO TEDNIH</h3>
+          <h3 id="weekly-heading" className="font-pixel text-xs text-y2k-cyan mb-3">NAPREDEK PO TEDNIH</h3>
           {hasWeeklyData ? (
             <div className="h-48 w-full">
               <ResponsiveContainer width="100%" height="100%">
@@ -222,7 +222,7 @@ const Profile = () => {
         {/* Značke */}
         <section className="bevel-box p-4" aria-labelledby="badges-heading">
           <div className="flex items-baseline justify-between mb-3">
-            <h3 id="badges-heading" className="font-pixel text-[10px] text-y2k-yellow">ZNAČKE</h3>
+            <h3 id="badges-heading" className="font-pixel text-xs text-y2k-yellow">ZNAČKE</h3>
             <span className="text-sm text-muted-foreground">{earned.size} / {BADGES.length}</span>
           </div>
           <ul className="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -250,7 +250,7 @@ const Profile = () => {
 
         {/* Šibke besede */}
         <section className="bevel-box p-4" aria-labelledby="weak-heading">
-          <h3 id="weak-heading" className="font-pixel text-[10px] text-y2k-pink mb-3">ŠIBKE BESEDE</h3>
+          <h3 id="weak-heading" className="font-pixel text-xs text-y2k-pink mb-3">ŠIBKE BESEDE</h3>
           {weak.length === 0 ? (
             <p className="text-muted-foreground">Tukaj se bodo pokazale besede, ki ti pri vajah najpogosteje uidejo.</p>
           ) : (
@@ -269,14 +269,14 @@ const Profile = () => {
         <div className="bevel-box p-1 flex gap-1">
           <button
             onClick={() => switchTab('favorites')}
-            className={`flex-1 py-2 font-pixel text-[9px] transition-colors bevel-box
+            className={`flex-1 py-2 font-semibold text-sm transition-colors bevel-box
               ${activeTab === 'favorites' ? 'text-y2k-yellow' : 'text-muted-foreground hover:text-y2k-cyan'}`}
           >
             ⭐ PRILJUBLJENE ({favoriteSongs.length})
           </button>
           <button
             onClick={() => switchTab('history')}
-            className={`flex-1 py-2 font-pixel text-[9px] transition-colors bevel-box
+            className={`flex-1 py-2 font-semibold text-sm transition-colors bevel-box
               ${activeTab === 'history' ? 'text-y2k-yellow' : 'text-muted-foreground hover:text-y2k-cyan'}`}
           >
             🕹️ ZGODOVINA ({user.history.length})
@@ -297,20 +297,20 @@ const Profile = () => {
           >
             {activeTab === 'favorites' ? (
               <>
-                <h3 className="font-pixel text-[10px] text-y2k-pink mb-3">⭐ PRILJUBLJENE PESMI</h3>
+                <h3 className="font-pixel text-xs text-y2k-pink mb-3">⭐ PRILJUBLJENE PESMI</h3>
                 {favoriteSongs.length === 0 ? (
-                  <p className="font-retro text-muted-foreground">Še nimaš priljubljenih pesmi. Dodaj jih s klikom na zvezdico.</p>
+                  <p className="text-muted-foreground">Še nimaš priljubljenih pesmi. Dodaj jih s klikom na zvezdico.</p>
                 ) : (
                   <div className="space-y-2">
                     {favoriteSongs.map(song => (
                       <div key={song.id} className="bevel-box-inset p-2 flex justify-between items-center gap-2">
-                        <span className="font-retro text-y2k-cyan">
+                        <span className="text-y2k-cyan">
                           {song.languageFlag} {song.title}
                           <span className="text-muted-foreground"> — {song.artist}</span>
                         </span>
                         <button
                           onClick={() => toggleFavorite(song.id)}
-                          className="bevel-box px-2 py-0.5 font-pixel text-[8px] text-y2k-pink hover:text-y2k-yellow transition-colors shrink-0"
+                          className="bevel-box px-2 py-0.5 font-semibold text-sm text-y2k-pink hover:text-y2k-yellow transition-colors shrink-0"
                         >
                           ODSTRANI
                         </button>
@@ -321,9 +321,9 @@ const Profile = () => {
               </>
             ) : (
               <>
-                <h3 className="font-pixel text-[10px] text-y2k-cyan mb-3">🕹️ ZGODOVINA IGRANJA</h3>
+                <h3 className="font-pixel text-xs text-y2k-cyan mb-3">🕹️ ZGODOVINA IGRANJA</h3>
                 {user.history.length === 0 ? (
-                  <p className="font-retro text-muted-foreground">Še nisi igral/a nobene pesmi.</p>
+                  <p className="text-muted-foreground">Še nisi igral/a nobene pesmi.</p>
                 ) : (
                   <div className="space-y-2">
                     {user.history.map((entry, i) => {
@@ -335,18 +335,18 @@ const Profile = () => {
                       return (
                         <div key={i} className="bevel-box-inset p-2 flex justify-between items-center gap-2 flex-wrap">
                           <div>
-                            <span className="font-retro text-foreground">
+                            <span className="text-foreground">
                               {song?.languageFlag} {song?.title ?? entry.songId}
                             </span>
-                            <span className="font-retro text-muted-foreground text-sm block">
+                            <span className="text-muted-foreground text-sm block">
                               {entry.date}
                             </span>
                           </div>
                           <div className="text-right">
-                            <span className={`font-pixel text-[10px] ${scoreColor}`}>
+                            <span className={`font-semibold text-sm ${scoreColor}`}>
                               {entry.score}%
                             </span>
-                            <span className="font-retro text-muted-foreground text-sm block">
+                            <span className="text-muted-foreground text-sm block">
                               {entry.correctGaps}/{entry.totalGaps} besed
                             </span>
                           </div>
@@ -360,7 +360,7 @@ const Profile = () => {
           </div>
         </div>
 
-        <Link to="/" className="block text-center font-pixel text-[9px] text-y2k-cyan hover:text-y2k-yellow transition-colors">
+        <Link to="/" className="block text-center font-semibold text-sm text-y2k-cyan hover:text-y2k-yellow transition-colors">
           ← NAZAJ NA ZAČETEK
         </Link>
       </main>

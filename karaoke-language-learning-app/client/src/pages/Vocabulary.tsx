@@ -98,52 +98,52 @@ const Vocabulary = () => {
         <main className="flex-1 max-w-3xl mx-auto w-full px-4 py-6 space-y-4">
           <div className="y2k-gradient p-1">
             <div className="bg-background p-2 text-center">
-              <span className="font-pixel text-[10px] text-y2k-yellow">📚 BESEDNI ZAKLAD 📚</span>
+              <span className="font-semibold text-sm text-y2k-yellow">📚 BESEDNI ZAKLAD 📚</span>
             </div>
           </div>
 
           {!user && (
-              <div className="bevel-box p-6 text-center font-retro text-y2k-cyan">
+              <div className="bevel-box p-6 text-center text-y2k-cyan">
                 Prijavi se, da vidiš svoj slovarček. <Link to="/" className="text-y2k-pink">← Domov</Link>
               </div>
           )}
 
-          {user && loading && <div className="bevel-box p-6 text-center font-pixel text-[10px]">NALAGAM …</div>}
+          {user && loading && <div className="bevel-box p-6 text-center font-semibold text-sm">NALAGAM …</div>}
 
           {/* Pregled škatel */}
           {user && !loading && !session && (
               <>
                 <div className="bevel-box p-4">
-                  <p className="font-retro text-y2k-cyan mb-3 text-center">
+                  <p className="text-y2k-cyan mb-3 text-center">
                     Besede, ki si jih zgrešil v vajah, se zbirajo tukaj. Pravilen odgovor besedo premakne v višjo
                     škatlo, napačen nazaj v prvo. Višja škatla = ponovitev kasneje.
                   </p>
                   <div className="grid grid-cols-5 gap-2">
                     {counts.map((n, i) => (
                         <div key={i} className="bevel-box-inset p-2 text-center">
-                          <div className="font-pixel text-[9px] text-y2k-yellow">ŠKATLA {i + 1}</div>
+                          <div className="font-semibold text-sm text-y2k-yellow">ŠKATLA {i + 1}</div>
                           <div className="font-pixel text-lg text-y2k-lime">{n}</div>
-                          <div className="font-retro text-xs text-muted-foreground">čez {BOX_INTERVAL_DAYS[i + 1]} d</div>
+                          <div className="text-xs text-muted-foreground">čez {BOX_INTERVAL_DAYS[i + 1]} d</div>
                         </div>
                     ))}
                   </div>
-                  <p className="font-retro text-sm text-center mt-3">
+                  <p className="text-sm text-center mt-3">
                     Vseh besed: <b>{items.length}</b> · naučenih: <b className="text-y2k-lime">{mastered}</b> · danes na vrsti:{' '}
                     <b className="text-y2k-yellow">{dueCards(items, new Date(), Infinity).length}</b>
                   </p>
                 </div>
 
                 {items.length === 0 ? (
-                    <div className="bevel-box p-6 text-center font-retro text-y2k-cyan">
+                    <div className="bevel-box p-6 text-center text-y2k-cyan">
                       Slovarček je prazen. Reši vajo <b>Words</b> pri kateri koli pesmi – besede, ki jih zgrešiš, se dodajo sem.
                     </div>
                 ) : due.length === 0 ? (
-                    <div className="bevel-box p-6 text-center font-retro text-y2k-lime">
+                    <div className="bevel-box p-6 text-center text-y2k-lime">
                       Za danes je vse ponovljeno! 🎉 Vrni se jutri.
                     </div>
                 ) : (
                     <div className="text-center">
-                      <button onClick={start} className="bevel-box px-6 py-3 font-pixel text-[10px] text-y2k-lime hover:text-y2k-yellow">
+                      <button onClick={start} className="bevel-box px-6 py-3 font-semibold text-sm text-y2k-lime hover:text-y2k-yellow">
                         ▶ ZAČNI PONAVLJANJE ({due.length})
                       </button>
                     </div>
@@ -154,12 +154,12 @@ const Vocabulary = () => {
           {/* Vaja */}
           {session && current && (
               <div className="bevel-box p-6 space-y-4 text-center">
-                <div className="font-pixel text-[9px] text-muted-foreground">
+                <div className="font-semibold text-sm text-muted-foreground">
                   BESEDA {index + 1} / {session.length} · ŠKATLA {current.box}
                 </div>
-                <p className="font-retro text-xl">{blankOut(current.context, current.word)}</p>
+                <p className="text-xl">{blankOut(current.context, current.word)}</p>
                 {current.translation && (
-                    <p className="font-retro text-sm text-muted-foreground">💡 {current.translation}</p>
+                    <p className="text-sm text-muted-foreground">💡 {current.translation}</p>
                 )}
                 <input
                     ref={inputRef}
@@ -169,10 +169,10 @@ const Vocabulary = () => {
                     disabled={!!feedback}
                     aria-label="Manjkajoča beseda"
                     placeholder="vpiši besedo"
-                    className="w-56 px-2 py-1 text-center font-retro text-lg bevel-box-inset bg-background focus:outline-none"
+                    className="w-56 px-2 py-1 text-center text-lg bevel-box-inset bg-background focus:outline-none"
                 />
                 {feedback && (
-                    <p className={`font-pixel text-[10px] ${
+                    <p className={`font-semibold text-sm ${
                         feedback.result === 'correct' ? 'text-y2k-lime' : feedback.result === 'almost' ? 'text-y2k-yellow' : 'text-y2k-pink'
                     }`}>
                       {feedback.result === 'correct' && '✔ PRAVILNO – beseda gre v višjo škatlo'}
@@ -183,7 +183,7 @@ const Vocabulary = () => {
                 <button
                     onClick={feedback ? next : check}
                     disabled={!feedback && !answer.trim()}
-                    className="bevel-box px-6 py-2 font-pixel text-[10px] text-y2k-cyan hover:text-y2k-yellow disabled:opacity-50"
+                    className="bevel-box px-6 py-2 font-semibold text-sm text-y2k-cyan hover:text-y2k-yellow disabled:opacity-50"
                 >
                   {feedback ? 'NAPREJ →' : 'PREVERI'}
                 </button>
@@ -194,10 +194,10 @@ const Vocabulary = () => {
           {finished && (
               <div className="bevel-box p-6 text-center space-y-3">
                 <p className="font-pixel text-sm text-y2k-yellow">KONEC PONAVLJANJA</p>
-                <p className="font-retro text-lg">
+                <p className="text-lg">
                   Pravilno: <b className="text-y2k-lime">{results.filter(r => r.correct).length}</b> / {results.length}
                 </p>
-                <button onClick={() => setSession(null)} className="bevel-box px-6 py-2 font-pixel text-[10px] text-y2k-cyan hover:text-y2k-yellow">
+                <button onClick={() => setSession(null)} className="bevel-box px-6 py-2 font-semibold text-sm text-y2k-cyan hover:text-y2k-yellow">
                   ← NAZAJ NA ŠKATLE
                 </button>
               </div>

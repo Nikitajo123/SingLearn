@@ -11,11 +11,11 @@ import { checkAnswer, checkAnswerDetailed, isAccepted, normalizeWord, type Answe
 function AlmostHint({ feedback }: { feedback: AnswerFeedback }) {
   const letters = [...feedback.expected];
   if (feedback.reason === 'accent') {
-    return <span className="text-[10px] font-pixel text-y2k-yellow mt-0.5">naglas: {feedback.expected}</span>;
+    return <span className="text-sm font-semibold text-y2k-yellow mt-0.5">naglas: {feedback.expected}</span>;
   }
   const i = feedback.errorIndex ?? letters.length;
   return (
-      <span className="text-[10px] font-pixel text-y2k-yellow mt-0.5">
+      <span className="text-sm font-semibold text-y2k-yellow mt-0.5">
         tipkarska napaka: {letters.slice(0, i).join('')}
         {i < letters.length && <u className="text-y2k-pink">{letters[i]}</u>}
         {letters.slice(i + 1).join('')}
@@ -216,7 +216,7 @@ const GapMode = () => {
           <main className="flex-1 flex items-center justify-center">
             <div className="bevel-box p-8 text-center">
               <p className="font-pixel text-sm text-y2k-pink">Pesmi ni bilo mogoče najti</p>
-              <Link to="/" className="font-retro text-y2k-cyan mt-4 block">← Nazaj na začetek</Link>
+              <Link to="/" className="text-y2k-cyan mt-4 block">← Nazaj na začetek</Link>
             </div>
           </main>
           <Y2KFooter />
@@ -236,21 +236,21 @@ const GapMode = () => {
                 <h2 className="font-pixel text-sm text-y2k-yellow">
                   {song.languageFlag} {song.title}
                 </h2>
-                <p className="font-retro text-y2k-pink">{song.artist}</p>
+                <p className="text-y2k-pink">{song.artist}</p>
               </div>
               <div className="flex items-center gap-2">
                 {/* Favorite button — only shown when logged in */}
                 {user && (
                     <button
                         onClick={() => toggleFavorite(song.id)}
-                        className="bevel-box px-2 py-1 font-pixel text-[9px] transition-colors hover:text-y2k-yellow"
+                        className="bevel-box px-2 py-1 font-semibold text-sm transition-colors hover:text-y2k-yellow"
                         style={{ color: isFavorite ? 'hsl(var(--y2k-yellow))' : 'hsl(var(--muted-foreground))' }}
                         title={isFavorite ? 'Odstrani iz priljubljenih' : 'Dodaj med priljubljene'}
                     >
                       {isFavorite ? '⭐ SHRANJENO' : '☆ SHRANI'}
                     </button>
                 )}
-                <Link to="/" className="bevel-box px-3 py-1 text-[9px] font-pixel text-y2k-cyan no-underline">
+                <Link to="/" className="bevel-box px-3 py-1 text-sm font-semibold text-y2k-cyan no-underline">
                   ← NAZAJ
                 </Link>
               </div>
@@ -259,59 +259,59 @@ const GapMode = () => {
 
           {/* Audio player (sticky) */}
           <div className="sticky top-2 z-30 bevel-box p-3 mb-4 flex items-center gap-3 flex-wrap bg-background/95 backdrop-blur-sm shadow-[0_4px_12px_rgba(0,0,0,0.25)]">
-            <span className="font-pixel text-[9px] text-y2k-yellow">🎵 PREDVAJANJE:</span>
+            <span className="font-semibold text-sm text-y2k-yellow">🎵 PREDVAJANJE:</span>
             <audio ref={audioRef} controls className="flex-1 h-8 min-w-[160px]" src={audioUrl}>
               Tvoj brskalnik ne podpira predvajanja zvoka.
             </audio>
             <button
                 onClick={handleStart}
                 disabled={submitted}
-                className="bevel-box px-3 py-2 font-pixel text-[9px] text-y2k-lime hover:text-y2k-yellow disabled:opacity-50 transition-colors"
+                className="bevel-box px-3 py-2 font-semibold text-sm text-y2k-lime hover:text-y2k-yellow disabled:opacity-50 transition-colors"
             >
               ▶ START
             </button>
             <button
                 onClick={handleStop}
-                className="bevel-box px-3 py-2 font-pixel text-[9px] text-y2k-pink hover:text-y2k-yellow transition-colors"
+                className="bevel-box px-3 py-2 font-semibold text-sm text-y2k-pink hover:text-y2k-yellow transition-colors"
             >
               ■ STOP
             </button>
             {isPlaying && (
-                <span className="font-pixel text-[9px] text-y2k-lime blink">▶ PREDVAJA SE</span>
+                <span className="font-semibold text-sm text-y2k-lime blink">▶ PREDVAJA SE</span>
             )}
           </div>
 
           {/* Mode banner */}
           <div className="y2k-gradient p-1 mb-4">
             <div className="bg-background p-2 text-center">
-              <span className="font-pixel text-[10px] text-y2k-yellow">✏️ DOPOLNI MANJKAJOČE BESEDE ✏️</span>
+              <span className="font-semibold text-sm text-y2k-yellow">✏️ DOPOLNI MANJKAJOČE BESEDE ✏️</span>
             </div>
           </div>
 
           {/* Instructions */}
           <div className="bevel-box p-3 mb-4 text-center">
-            <p className="font-retro text-y2k-cyan">
+            <p className="text-y2k-cyan">
               Dopolni manjkajoče besede! Pri tem si pomagaj s prevodom 💡
             </p>
           </div>
 
           {/* Težavnostna stopnja */}
           <div className="bevel-box p-3 mb-4 flex items-center justify-center gap-2 flex-wrap">
-            <span className="font-pixel text-[9px] text-y2k-yellow">TEŽAVNOST:</span>
+            <span className="font-semibold text-sm text-y2k-yellow">TEŽAVNOST:</span>
             {(Object.keys(DIFFICULTY_LABELS) as GapDifficulty[]).map(level => (
                 <button
                     key={level}
                     onClick={() => { setDifficulty(level); handleReset(); }}
                     title={DIFFICULTY_HINTS[level]}
                     aria-pressed={difficulty === level}
-                    className={`bevel-box px-3 py-1 font-pixel text-[9px] transition-colors ${
+                    className={`bevel-box px-3 py-1 font-semibold text-sm transition-colors ${
                         difficulty === level ? 'text-y2k-yellow border-y2k-yellow' : 'text-muted-foreground hover:text-y2k-cyan'
                     }`}
                 >
                   {DIFFICULTY_LABELS[level]}
                 </button>
             ))}
-            <span className="font-retro text-sm text-muted-foreground">{DIFFICULTY_HINTS[difficulty]}</span>
+            <span className="text-sm text-muted-foreground">{DIFFICULTY_HINTS[difficulty]}</span>
           </div>
 
           {/* Lyrics with gaps */}
@@ -326,7 +326,7 @@ const GapMode = () => {
                           isActiveLine ? 'border-y2k-yellow shadow-[0_0_8px_2px_rgba(255,220,0,0.3)]' : ''
                       }`}
                   >
-                    <div className="flex flex-wrap items-center gap-1 font-retro text-lg">
+                    <div className="flex flex-wrap items-center gap-1 text-lg">
                       {line.words.map((word, wi) => {
                         const key = `${line.lineIdx}-${wi}`;
                         const isPastWord = isActiveLine && wi <= activeWordIdx;
@@ -349,7 +349,7 @@ const GapMode = () => {
                               value={answer}
                               onChange={(e) => handleChange(key, e.target.value)}
                               disabled={submitted}
-                              className={`w-24 px-1 py-0.5 text-center font-retro text-lg bevel-box-inset 
+                              className={`w-24 px-1 py-0.5 text-center text-lg bevel-box-inset 
                               ${isCorrect ? 'text-y2k-lime border-y2k-lime' : ''}
                               ${isAlmost ? 'text-y2k-yellow border-y2k-yellow' : ''}
                               ${isWrong ? 'text-y2k-pink border-y2k-pink' : ''}
@@ -359,7 +359,7 @@ const GapMode = () => {
                               placeholder="___"
                           />
                                 {isWrong && (
-                                    <span className="text-[10px] font-pixel text-y2k-lime mt-0.5">{word}</span>
+                                    <span className="text-sm font-semibold text-y2k-lime mt-0.5">{word}</span>
                                 )}
                                 {isAlmost && <AlmostHint feedback={feedback} />}
                         </span>
@@ -382,7 +382,7 @@ const GapMode = () => {
                         );
                       })}
                     </div>
-                    <p className="font-retro text-sm text-muted-foreground mt-1">
+                    <p className="text-sm text-muted-foreground mt-1">
                       💡 {line.translation}
                     </p>
                   </div>
@@ -393,11 +393,11 @@ const GapMode = () => {
           {/* Actions */}
           <div className="bevel-box p-4 flex items-center justify-center gap-4">
             {!submitted ? (
-                <button onClick={handleSubmit} className="bevel-box px-6 py-2 font-pixel text-[10px] text-y2k-lime hover:text-y2k-yellow transition-colors">
+                <button onClick={handleSubmit} className="bevel-box px-6 py-2 font-semibold text-sm text-y2k-lime hover:text-y2k-yellow transition-colors">
                   ✓ PREVERI ODGOVORE
                 </button>
             ) : (
-                <button onClick={handleReset} className="bevel-box px-6 py-2 font-pixel text-[10px] text-y2k-cyan hover:text-y2k-yellow transition-colors">
+                <button onClick={handleReset} className="bevel-box px-6 py-2 font-semibold text-sm text-y2k-cyan hover:text-y2k-yellow transition-colors">
                   ↻ POSKUSI ZNOVA
                 </button>
             )}
@@ -412,7 +412,7 @@ const GapMode = () => {
                 <p className="font-pixel text-2xl text-y2k-cyan">
                   {correctGaps}/{totalGaps}
                 </p>
-                <p className="font-retro text-muted-foreground mt-1">pravilnih besed</p>
+                <p className="text-muted-foreground mt-1">pravilnih besed</p>
               </div>
           )}
         </main>

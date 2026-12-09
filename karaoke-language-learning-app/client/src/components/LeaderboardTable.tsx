@@ -21,15 +21,15 @@ const LeaderboardTable = ({ classId, highlightUid, refreshKey = 0 }: Props) => {
       .catch(err => { console.error(err); setError(true); });
   }, [classId, refreshKey]);
 
-  if (error) return <p className="font-pixel text-[8px] text-y2k-pink">Lestvice ni bilo mogoče naložiti.</p>;
-  if (!rows) return <p className="font-pixel text-[9px] text-muted-foreground">NALAGANJE LESTVICE ...</p>;
+  if (error) return <p className="font-semibold text-sm text-y2k-pink">Lestvice ni bilo mogoče naložiti.</p>;
+  if (!rows) return <p className="font-semibold text-sm text-muted-foreground">NALAGANJE LESTVICE ...</p>;
   if (rows.length === 0) {
-    return <p className="font-retro text-muted-foreground">Na lestvici še ni nikogar. Dijaki se vpišejo sami.</p>;
+    return <p className="text-muted-foreground">Na lestvici še ni nikogar. Dijaki se vpišejo sami.</p>;
   }
 
   return (
     <div className="overflow-x-auto">
-      <table className="w-full font-retro text-sm">
+      <table className="w-full text-sm">
         <thead>
           <tr className="text-y2k-lime text-left">
             <th className="py-1 pr-3">#</th>

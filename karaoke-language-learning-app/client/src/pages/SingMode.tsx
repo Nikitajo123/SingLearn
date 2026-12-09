@@ -284,7 +284,7 @@ const SingMode = () => {
           <main className="flex-1 flex items-center justify-center">
             <div className="bevel-box p-8 text-center">
               <p className="font-pixel text-sm text-y2k-pink">Pesmi ni bilo mogoče najti</p>
-              <Link to="/" className="font-retro text-y2k-cyan mt-4 block">← Nazaj na začetek</Link>
+              <Link to="/" className="text-y2k-cyan mt-4 block">← Nazaj na začetek</Link>
             </div>
           </main>
           <Y2KFooter />
@@ -307,14 +307,14 @@ const SingMode = () => {
                 <h2 className="font-pixel text-sm text-y2k-yellow">
                   {song.languageFlag} {song.title}
                 </h2>
-                <p className="font-retro text-y2k-pink">{song.artist}</p>
+                <p className="text-y2k-pink">{song.artist}</p>
                 {'schoolGroup' in song && song.schoolGroup && (
-                    <p className="font-retro text-xs text-muted-foreground">
+                    <p className="text-xs text-muted-foreground">
                       {song.schoolGroup} · {song.ageRange}
                     </p>
                 )}
               </div>
-              <Link to="/" className="bevel-box px-3 py-1 text-[9px] font-pixel text-y2k-cyan no-underline">
+              <Link to="/" className="bevel-box px-3 py-1 text-sm font-semibold text-y2k-cyan no-underline">
                 ← NAZAJ
               </Link>
             </div>
@@ -323,14 +323,14 @@ const SingMode = () => {
           {/* Mode banner */}
           <div className="y2k-gradient p-1 mb-4">
             <div className="bg-background p-2 text-center">
-              <span className="font-pixel text-[10px] text-y2k-yellow">🎤 PETJE 🎤</span>
+              <span className="font-semibold text-sm text-y2k-yellow">🎤 PETJE 🎤</span>
             </div>
           </div>
 
           {/* Controls */}
           {/* Audio player */}
           <div className="bevel-box p-3 mb-4 flex items-center gap-3">
-            <span className="font-pixel text-[9px] text-y2k-yellow">🎵 PREDVAJANJE:</span>
+            <span className="font-semibold text-sm text-y2k-yellow">🎵 PREDVAJANJE:</span>
             <audio
                 ref={audioRef}
                 controls
@@ -340,55 +340,55 @@ const SingMode = () => {
               Tvoj brskalnik ne podpira predvajanja zvoka.
             </audio>
             {isPlaying && (
-                <span className="font-pixel text-[9px] text-y2k-lime blink">▶ PREDVAJA SE</span>
+                <span className="font-semibold text-sm text-y2k-lime blink">▶ PREDVAJA SE</span>
             )}
           </div>
           <div className="bevel-box p-4 mb-4 flex items-center justify-center gap-4">
             {!isPlaying ? (
-                <button onClick={handlePlay} className="bevel-box px-6 py-2 font-pixel text-[10px] text-y2k-lime hover:text-y2k-yellow transition-colors">
+                <button onClick={handlePlay} className="bevel-box px-6 py-2 font-semibold text-sm text-y2k-lime hover:text-y2k-yellow transition-colors">
                   ▶ ZAČNI PETI
                 </button>
             ) : (
                 <>
-                  <button onClick={handleStop} className="bevel-box px-6 py-2 font-pixel text-[10px] text-y2k-pink hover:text-y2k-yellow transition-colors">
+                  <button onClick={handleStop} className="bevel-box px-6 py-2 font-semibold text-sm text-y2k-pink hover:text-y2k-yellow transition-colors">
                     ■ USTAVI
                   </button>
                   <button onClick={() => seekToLine(currentLine - 1)} disabled={currentLine === 0}
-                          className="bevel-box px-3 py-2 font-pixel text-[9px] text-y2k-cyan hover:text-y2k-yellow disabled:opacity-50 transition-colors">
+                          className="bevel-box px-3 py-2 font-semibold text-sm text-y2k-cyan hover:text-y2k-yellow disabled:opacity-50 transition-colors">
                     ⏮ PREJŠNJA
                   </button>
                   <button onClick={() => seekToLine(currentLine)}
-                          className="bevel-box px-3 py-2 font-pixel text-[9px] text-y2k-cyan hover:text-y2k-yellow transition-colors">
+                          className="bevel-box px-3 py-2 font-semibold text-sm text-y2k-cyan hover:text-y2k-yellow transition-colors">
                     🔁 PONOVI VRSTICO
                   </button>
                 </>
             )}
             {isListening && (
-                <span className="font-pixel text-[8px] text-y2k-pink blink">● POSLUŠAM</span>
+                <span className="font-semibold text-sm text-y2k-pink blink">● POSLUŠAM</span>
             )}
           </div>
 
           {/* Hitrost predvajanja */}
           <div className="bevel-box p-3 mb-4 flex items-center justify-center gap-2 flex-wrap">
-            <span className="font-pixel text-[9px] text-y2k-yellow">HITROST:</span>
+            <span className="font-semibold text-sm text-y2k-yellow">HITROST:</span>
             {PLAYBACK_SPEEDS.map(s => (
                 <button
                     key={s}
                     onClick={() => setSpeed(s)}
                     aria-pressed={speed === s}
-                    className={`bevel-box px-3 py-1 font-pixel text-[9px] transition-colors ${
+                    className={`bevel-box px-3 py-1 font-semibold text-sm transition-colors ${
                         speed === s ? 'text-y2k-yellow border-y2k-yellow' : 'text-muted-foreground hover:text-y2k-cyan'
                     }`}
                 >
                   {s === 1 ? '1×' : '0,75×'}
                 </button>
             ))}
-            <span className="font-retro text-sm text-muted-foreground">počasneje = lažje slediti besedilu</span>
+            <span className="text-sm text-muted-foreground">počasneje = lažje slediti besedilu</span>
           </div>
 
           {/* Lyrics + transcript (transcript sits directly under the lyrics) */}
           <div className="bevel-box p-4 mb-4">
-            <h3 className="font-pixel text-[10px] text-y2k-cyan mb-3">BESEDILO PESMI</h3>
+            <h3 className="font-pixel text-xs text-y2k-cyan mb-3">BESEDILO PESMI</h3>
 
             {/* `relative` is required so offsetTop is measured from this box */}
             <div
@@ -405,25 +405,25 @@ const SingMode = () => {
                               : 'opacity-100'
                       }`}
                   >
-                    <p className={`font-retro text-xl ${
+                    <p className={`text-xl ${
                         i === currentLine && isPlaying ? 'text-y2k-yellow' : 'text-foreground'
                     }`}>
                       {line.text}
                     </p>
-                    <p className="font-retro text-sm text-muted-foreground">{line.translation}</p>
+                    <p className="text-sm text-muted-foreground">{line.translation}</p>
                     {scores[i] !== undefined && (
-                        <span className={`font-pixel text-[9px] ${
+                        <span className={`font-semibold text-sm ${
                             scores[i] >= 70 ? 'text-y2k-lime' : scores[i] >= 40 ? 'text-y2k-yellow' : 'text-y2k-pink'
                         }`}>
                     TOČK: {scores[i]}%
                   </span>
                     )}
                     {scores[i] !== undefined && scores[i] < LINE_PASS_SCORE && (missed[i]?.length ?? 0) > 0 && (
-                        <p className="font-retro text-xs text-y2k-pink">manjka: {missed[i].join(', ')}</p>
+                        <p className="text-xs text-y2k-pink">manjka: {missed[i].join(', ')}</p>
                     )}
                   </div>
               )) : (
-                  <p className="font-retro text-muted-foreground">
+                  <p className="text-muted-foreground">
                     Besedilo s časovnimi oznakami še ni dodano.
                   </p>
               )}
@@ -431,16 +431,16 @@ const SingMode = () => {
 
             {/* Transcript */}
             <div className="mt-4">
-              <h3 className="font-pixel text-[10px] text-y2k-pink mb-2">TVOJ GLAS 📝</h3>
+              <h3 className="font-pixel text-xs text-y2k-pink mb-2">TVOJ GLAS 📝</h3>
               <div className="bevel-box-inset p-3 min-h-[60px]">
-                <p className="font-retro text-y2k-lime">
+                <p className="text-y2k-lime">
                   {transcript || (isListening ? 'Poslušam ...' : 'Pritisni »Začni peti« za začetek!')}
                 </p>
               </div>
             </div>
 
             {'lyricsSource' in song && song.lyricsSource && (
-                <p className="font-retro text-xs text-muted-foreground mt-3">
+                <p className="text-xs text-muted-foreground mt-3">
                   Vir besedila: <a href={song.lyricsSource} target="_blank" rel="noreferrer" className="underline">
                   {song.lyricsSource}
                 </a>
@@ -456,7 +456,7 @@ const SingMode = () => {
                   {avgScore >= 70 ? '🌟 ODLIČNO! 🌟' : avgScore >= 40 ? '👍 LEPO POSKUŠAŠ!' : '💪 VADI ŠE NAPREJ!'}
                 </h3>
                 <p className="font-pixel text-2xl text-y2k-cyan">{avgScore}%</p>
-                <p className="font-retro text-muted-foreground mt-1">povprečna uspešnost</p>
+                <p className="text-muted-foreground mt-1">povprečna uspešnost</p>
               </div>
           )}
         </main>
