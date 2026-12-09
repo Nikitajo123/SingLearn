@@ -40,7 +40,7 @@ export const SongsProvider = ({ children }: { children: ReactNode }) => {
 
   if (!state) {
     return (
-      <div className="min-h-screen flex items-center justify-center font-pixel text-[10px] text-y2k-yellow">
+      <div className="min-h-screen flex items-center justify-center font-semibold text-sm text-y2k-yellow">
         NALAGANJE PESMI ...
       </div>
     );

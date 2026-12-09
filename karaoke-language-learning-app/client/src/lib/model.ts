@@ -16,6 +16,8 @@ export const INSTRUCTION_LANGUAGES = [
   { code: 'other', name: 'drugo' },
 ] as const;
 export type CefrLevel = 'A2' | 'B1' | 'B2';
+/** cilj učenja, izbran v uvodnem vprašalniku */
+export type LearningGoal = 'matura' | 'ocena' | 'zabava';
 
 /** Skupni rezultat vaje – vsak učni način ga vrne (dogovor M2 s članoma 2 in 3). */
 export interface ExerciseResult {
@@ -37,6 +39,7 @@ export interface UserDoc {
   instructionLanguage: string | null;   // jezik pouka (namesto narodnosti)
   targetLanguage: string | null;
   level: CefrLevel | null;
+  goal: LearningGoal | null;   // matura / ocena / zabava
   classId: string | null;      // razred, v katerega je dijak včlanjen
   role: 'student' | 'teacher';
   xp: number;
@@ -69,12 +72,19 @@ export interface AttemptDoc extends ExerciseResult {
   createdAt: Timestamp;
 }
 
+/** Tedenski izziv razreda (član 3): učitelj izbere pesem in ciljni rezultat za tekoči teden. */
+export interface WeeklyChallenge {
+  songId: string;
+  minScore: number;            // ciljni rezultat v % (npr. 80)
+  weekStart: string;           // ponedeljek tedna, YYYY-MM-DD – izziv velja samo ta teden
+}
+
 /** classes/{classId} */
 export interface ClassDoc {
   code: string;                // 6-mestna koda za pridružitev
   teacherUid: string;
   name: string;
-  weeklyChallenge: string | null;
+  weeklyChallenge: WeeklyChallenge | null;
   leaderboardEnabled: boolean; // učitelj vklopi lestvico razreda (privzeto izklopljena)
   createdAt: Timestamp;
 }

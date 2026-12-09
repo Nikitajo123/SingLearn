@@ -71,10 +71,10 @@ const AuthModal = ({ onClose }: Props) => {
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70">
       <div className="bevel-box p-6 w-full max-w-sm mx-4 max-h-[90vh] overflow-y-auto">
         <div className="flex justify-between items-center mb-4">
-          <h2 className="font-pixel text-[10px] text-y2k-yellow">
+          <h2 className="font-pixel text-xs text-y2k-yellow">
             {mode === 'login' ? '🔑 PRIJAVA' : '📝 REGISTRACIJA'}
           </h2>
-          <button onClick={onClose} className="font-pixel text-[10px] text-y2k-pink hover:text-y2k-yellow">✕</button>
+          <button onClick={onClose} className="font-semibold text-sm text-y2k-pink hover:text-y2k-yellow">✕</button>
         </div>
 
         <div className="space-y-3">
@@ -85,7 +85,7 @@ const AuthModal = ({ onClose }: Props) => {
               placeholder="Uporabniško ime ..."
               value={username}
               onChange={e => { setUsername(e.target.value); setError(''); }}
-              className="w-full bevel-box-inset px-3 py-2 font-retro text-y2k-cyan bg-background focus:outline-none"
+              className="w-full bevel-box-inset px-3 py-2 text-y2k-cyan bg-background focus:outline-none"
             />
           )}
           <input
@@ -93,14 +93,14 @@ const AuthModal = ({ onClose }: Props) => {
             placeholder="E-poštni naslov ..."
             value={email}
             onChange={e => { setEmail(e.target.value); setError(''); }}
-            className="w-full bevel-box-inset px-3 py-2 font-retro text-y2k-cyan bg-background focus:outline-none"
+            className="w-full bevel-box-inset px-3 py-2 text-y2k-cyan bg-background focus:outline-none"
           />
           <input
             type="password"
             placeholder="Geslo ..."
             value={password}
             onChange={e => { setPassword(e.target.value); setError(''); }}
-            className="w-full bevel-box-inset px-3 py-2 font-retro text-y2k-cyan bg-background focus:outline-none"
+            className="w-full bevel-box-inset px-3 py-2 text-y2k-cyan bg-background focus:outline-none"
           />
 
           {/* Register-only fields */}
@@ -111,12 +111,12 @@ const AuthModal = ({ onClose }: Props) => {
                 placeholder="Ponovi geslo ..."
                 value={confirmPassword}
                 onChange={e => { setConfirmPassword(e.target.value); setError(''); }}
-                className="w-full bevel-box-inset px-3 py-2 font-retro text-y2k-cyan bg-background focus:outline-none"
+                className="w-full bevel-box-inset px-3 py-2 text-y2k-cyan bg-background focus:outline-none"
               />
               <select
                 value={schoolYear}
                 onChange={e => { setSchoolYear(e.target.value); setError(''); }}
-                className="w-full bevel-box-inset px-3 py-2 font-retro text-y2k-cyan bg-background focus:outline-none cursor-pointer"
+                className="w-full bevel-box-inset px-3 py-2 text-y2k-cyan bg-background focus:outline-none cursor-pointer"
               >
                 <option value="">Izberi letnik ...</option>
                 {[1, 2, 3, 4].map(y => (
@@ -126,24 +126,24 @@ const AuthModal = ({ onClose }: Props) => {
               <select
                 value={instructionLanguage}
                 onChange={e => { setInstructionLanguage(e.target.value); setError(''); }}
-                className="w-full bevel-box-inset px-3 py-2 font-retro text-y2k-cyan bg-background focus:outline-none cursor-pointer"
+                className="w-full bevel-box-inset px-3 py-2 text-y2k-cyan bg-background focus:outline-none cursor-pointer"
               >
                 {INSTRUCTION_LANGUAGES.map(l => (
                   <option key={l.code} value={l.code}>Jezik pouka: {l.name}</option>
                 ))}
               </select>
-              <p className="font-retro text-xs text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 🔒 Zbiramo samo vzdevek, e-pošto, letnik in jezik pouka. Ne sprašujemo po starosti ali narodnosti.
               </p>
             </>
           )}
 
-          {error && <p className="font-pixel text-[8px] text-y2k-pink">{error}</p>}
+          {error && <p className="font-semibold text-sm text-y2k-pink">{error}</p>}
 
           <button
             onClick={handleSubmit}
             disabled={busy}
-            className="w-full bevel-box py-2 font-pixel text-[9px] text-y2k-lime hover:text-y2k-yellow transition-colors"
+            className="w-full bevel-box py-2 font-semibold text-sm text-y2k-lime hover:text-y2k-yellow transition-colors"
           >
             {busy ? '...' : mode === 'login' ? '→ PRIJAVI SE' : '→ USTVARI RAČUN'}
           </button>
@@ -151,12 +151,12 @@ const AuthModal = ({ onClose }: Props) => {
           <button
             onClick={handleGoogle}
             disabled={busy}
-            className="w-full bevel-box py-2 font-pixel text-[9px] text-y2k-cyan hover:text-y2k-yellow transition-colors"
+            className="w-full bevel-box py-2 font-semibold text-sm text-y2k-cyan hover:text-y2k-yellow transition-colors"
           >
             G → NADALJUJ Z GOOGLE
           </button>
 
-          <p className="font-retro text-center text-muted-foreground">
+          <p className="text-center text-muted-foreground">
             {mode === 'login' ? "Še nimaš računa? " : "Že imaš račun? "}
             <button
               onClick={() => { resetFields(); setMode(mode === 'login' ? 'register' : 'login'); }}

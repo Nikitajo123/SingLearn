@@ -28,8 +28,11 @@ import {
 } from 'firebase/firestore';
 import { FirebaseError } from 'firebase/app';
 import { auth, db } from '@/lib/firebase';
-import { recordLeaderboardAttempt } from '@/lib/leaderboard';
+import { toast } from 'sonner';
 import type { UserDoc, AttemptDoc, ExerciseResult, SchoolYear } from '@/lib/model';
+import { applyResult, BADGES, type AttemptRecord, type Difficulty } from '@/lib/gamification';
+import type { LearnerProfile } from '@/lib/learnerProfile';
+import { recordLeaderboardAttempt, syncLeaderboardEntry } from '@/lib/leaderboard';
 
 export interface HistoryEntry {
   songId: string;
@@ -39,7 +42,7 @@ export interface HistoryEntry {
   correctGaps: number;
 }
 
-export interface User {
+export interface User extends LearnerProfile {
   uid: string;
   username: string;
   email: string;
@@ -48,8 +51,19 @@ export interface User {
   favorites: string[];
   history: HistoryEntry[];
   classId: string | null;
+  role: 'student' | 'teacher';
+  // gamifikacija (član 3)
+  xp: number;
+  streak: number;
+  lastActivity: Date | null;
+  badges: string[];
+  /** vsi poskusi (ne samo zadnjih 20) – za značke in graf napredka */
+  attempts: AttemptRecord[];
   showOnLeaderboard: boolean;
 }
+
+/** Dodatni podatki o vaji; difficulty doda član 2 (GapMode stopnje). */
+export type ExtraResult = Partial<ExerciseResult> & { difficulty?: Difficulty };
 
 interface AuthContextType {
   user: User | null;
@@ -60,8 +74,10 @@ interface AuthContextType {
   updateSchoolInfo: (schoolYear: SchoolYear, instructionLanguage: string) => Promise<void>;
   logout: () => Promise<void>;
   toggleFavorite: (songId: string) => void;
-  addToHistory: (songId: string, correctGaps: number, totalGaps: number, extra?: Partial<ExerciseResult>) => void;
+  addToHistory: (songId: string, correctGaps: number, totalGaps: number, extra?: ExtraResult) => void;
   setClassId: (classId: string | null) => void;
+  /** Shrani učni profil iz uvodnega vprašalnika (jezik, raven, letnik, cilj). */
+  updateLearnerProfile: (profile: LearnerProfile) => Promise<boolean>;
   setShowOnLeaderboard: (value: boolean) => void;
 }
 
@@ -147,6 +163,7 @@ const createUserDoc = async (
     instructionLanguage,
     targetLanguage: null,
     level: null,
+    goal: null,
     classId: null,
     role: 'student',
     xp: 0,
@@ -160,19 +177,31 @@ const createUserDoc = async (
   await setDoc(doc(db, 'users', fbUser.uid), data);
 };
 
-const loadHistory = async (uid: string): Promise<HistoryEntry[]> => {
+const loadAttempts = async (uid: string) => {
   const snap = await getDocs(query(collection(db, 'attempts'), where('uid', '==', uid)));
-  return snap.docs
-    .map(d => d.data() as AttemptDoc)
-    .sort((a, b) => (b.createdAt?.toMillis() ?? 0) - (a.createdAt?.toMillis() ?? 0))
-    .slice(0, HISTORY_LIMIT)
-    .map(a => ({
-      songId: a.songId,
-      score: a.score,
-      correctGaps: a.correct,
-      totalGaps: a.total,
-      date: (a.createdAt?.toDate() ?? new Date()).toLocaleDateString(),
-    }));
+  const docs = snap.docs
+    .map(d => d.data() as AttemptDoc & { difficulty?: Difficulty })
+    .sort((a, b) => (b.createdAt?.toMillis() ?? 0) - (a.createdAt?.toMillis() ?? 0));
+
+  const history: HistoryEntry[] = docs.slice(0, HISTORY_LIMIT).map(a => ({
+    songId: a.songId,
+    score: a.score,
+    correctGaps: a.correct,
+    totalGaps: a.total,
+    date: (a.createdAt?.toDate() ?? new Date()).toLocaleDateString(),
+  }));
+
+  const attempts: AttemptRecord[] = docs.map(a => ({
+    songId: a.songId,
+    mode: a.mode,
+    correct: a.correct,
+    total: a.total,
+    difficulty: a.difficulty,
+    date: a.createdAt?.toDate() ?? new Date(),
+    wrongWords: a.wrongWords ?? [],
+  }));
+
+  return { history, attempts };
 };
 
 const loadUser = async (fbUser: FirebaseUser): Promise<User> => {
@@ -194,6 +223,7 @@ const loadUser = async (fbUser: FirebaseUser): Promise<User> => {
   }
 
   const data = snap.data() as UserDoc;
+  const { history, attempts } = await loadAttempts(fbUser.uid);
   return {
     uid: fbUser.uid,
     username: data.nickname,
@@ -201,8 +231,17 @@ const loadUser = async (fbUser: FirebaseUser): Promise<User> => {
     schoolYear: data.schoolYear ?? null,
     instructionLanguage: data.instructionLanguage ?? null,
     favorites: data.favorites ?? [],
-    history: await loadHistory(fbUser.uid),
+    history,
     classId: data.classId ?? null,
+    role: data.role ?? 'student',
+    targetLanguage: data.targetLanguage ?? null,
+    level: data.level ?? null,
+    goal: data.goal ?? null,
+    xp: data.xp ?? 0,
+    streak: data.streak ?? 0,
+    lastActivity: data.lastActivity?.toDate() ?? null,
+    badges: data.badges ?? [],
+    attempts,
     showOnLeaderboard: data.showOnLeaderboard ?? false,
   };
 };
@@ -301,34 +340,84 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     }).catch(err => console.error('Napaka pri shranjevanju priljubljene', err));
   };
 
-  const addToHistory = (songId: string, correctGaps: number, totalGaps: number, extra: Partial<ExerciseResult> = {}) => {
+  const addToHistory = (songId: string, correctGaps: number, totalGaps: number, extra: ExtraResult = {}) => {
     if (!user) return;
+    const now = new Date();
+    const mode = extra.mode ?? 'gap';
     const score = totalGaps > 0 ? Math.round((correctGaps / totalGaps) * 100) : 0;
     const entry: HistoryEntry = {
       songId,
       score,
       correctGaps,
       totalGaps,
-      date: new Date().toLocaleDateString(),
+      date: now.toLocaleDateString(),
     };
-    setUser({ ...user, history: [entry, ...user.history].slice(0, HISTORY_LIMIT) });
+
+    // gamifikacija: XP, niz, značke
+    const progress = applyResult(
+      user,
+      {
+        songId,
+        mode,
+        correct: correctGaps,
+        total: totalGaps,
+        wrongWords: extra.wrongWords ?? [],
+        durationSec: extra.durationSec ?? 0,
+        difficulty: extra.difficulty,
+      },
+      now,
+    );
+
+    setUser({
+      ...user,
+      history: [entry, ...user.history].slice(0, HISTORY_LIMIT),
+      xp: progress.xp,
+      streak: progress.streak,
+      lastActivity: now,
+      badges: progress.badges,
+      attempts: [
+        {
+          songId,
+          mode,
+          correct: correctGaps,
+          total: totalGaps,
+          difficulty: extra.difficulty,
+          date: now,
+          wrongWords: extra.wrongWords ?? [],
+        },
+        ...user.attempts,
+      ],
+    });
+
+    if (progress.xpGained > 0) toast.success(`+${progress.xpGained} XP`);
+    if (progress.leveledUp) toast.success(`Nova raven: ${progress.level}!`);
+    for (const id of progress.newBadges) {
+      const badge = BADGES.find(b => b.id === id);
+      if (badge) toast(`Nova značka: ${badge.name}`, { description: badge.description });
+    }
 
     addDoc(collection(db, 'attempts'), {
       uid: user.uid,
       classId: user.classId, // učitelj razreda lahko bere poskuse svojih dijakov
       songId,
-      mode: extra.mode ?? 'gap',
+      mode,
       correct: correctGaps,
       total: totalGaps,
       score,
       wrongWords: extra.wrongWords ?? [],
       durationSec: extra.durationSec ?? 0,
-      difficulty: extra.difficulty ?? null,
+      ...(extra.difficulty ? { difficulty: extra.difficulty } : {}),
       createdAt: serverTimestamp(),
     }).catch(err => console.error('Napaka pri shranjevanju poskusa', err));
 
-    updateDoc(doc(db, 'users', user.uid), { lastActivity: serverTimestamp() })
-      .catch(err => console.error(err));
+    updateDoc(doc(db, 'users', user.uid), {
+      xp: progress.xp,
+      streak: progress.streak,
+      badges: progress.badges,
+      lastActivity: serverTimestamp(),
+    })
+      .then(() => syncLeaderboardEntry(user.uid)) // XP in niz na lestvici razreda
+      .catch(err => console.error('Napaka pri shranjevanju napredka', err));
 
     if (user.classId && user.showOnLeaderboard) {
       recordLeaderboardAttempt(user.uid, user.classId, score)
@@ -351,8 +440,20 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     setUser(prev => (prev ? { ...prev, showOnLeaderboard: value } : prev));
   };
 
+  const updateLearnerProfile = async (profile: LearnerProfile) => {
+    if (!user) return false;
+    try {
+      await updateDoc(doc(db, 'users', user.uid), { ...profile });
+      setUser(prev => (prev ? { ...prev, ...profile } : prev));
+      return true;
+    } catch (err) {
+      console.error('Napaka pri shranjevanju učnega profila', err);
+      return false;
+    }
+  };
+
   return (
-    <AuthContext.Provider value={{ user, loading, login, loginWithGoogle, register, logout, toggleFavorite, addToHistory, setClassId, setShowOnLeaderboard, updateSchoolInfo }}>
+    <AuthContext.Provider value={{ user, loading, login, loginWithGoogle, register, logout, toggleFavorite, addToHistory, setClassId, setShowOnLeaderboard, updateSchoolInfo, updateLearnerProfile }}>
       {children}
     </AuthContext.Provider>
   );

@@ -1,297 +1,255 @@
-import { useState, useMemo, useEffect, useRef } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { Flame, Play, Search } from 'lucide-react';
 import { LANGUAGES } from '@/data/songs';
 import { useSongs } from '@/context/SongsContext';
-import type { Song } from '@/data/songs';
+import { useAuth } from '@/context/AuthContext';
 import SongCard from '@/components/SongCard';
 import Y2KHeader from '@/components/Y2KHeader';
 import Y2KFooter from '@/components/Y2KFooter';
+import Onboarding from '@/components/Onboarding';
+import { displayedStreak, levelFromXp } from '@/lib/gamification';
+import { needsOnboarding } from '@/lib/learnerProfile';
+import { CEFR_LEVELS, filterSongs, genresOf, groupByLevel, recommendSongs } from '@/lib/recommend';
+import type { CefrLevel } from '@/lib/model';
+import WeeklyChallengeCard from '@/components/WeeklyChallengeCard';
+import { isChallengeActive } from '@/lib/challenge';
+import { getClass, type ClassWithId } from '@/lib/classes';
 
-type AgeGroup = {
-  name: string;
-  min: number;
-  max: number;
+const LEVEL_TEXT: Record<CefrLevel, string> = {
+  A2: 'osnove, jasna in počasnejša besedila',
+  B1: 'srednje, vsakdanje teme',
+  B2: 'napredno, hitrejše petje in sleng',
 };
 
-const AGE_GROUPS: AgeGroup[] = [
-  { name: 'Lower Primary', min: 7, max: 9 },
-  { name: 'Upper Primary', min: 10, max: 12 },
-  { name: 'Lower Secondary', min: 13, max: 15 }
-];
-
-// Key for songs that don't belong to any of the groups above.
-const OTHER_KEY = 'Other';
-
-const getAgeGroup = (age: number): AgeGroup | undefined =>
-    AGE_GROUPS.find(group => age >= group.min && age <= group.max);
-
-// Decide which section a song belongs to.
-// Uses schoolGroup first, then ageRange (e.g. "6–9"), otherwise "Other".
-const getSongGroupName = (song: Song): string => {
-  if (song.schoolGroup) {
-    const match = AGE_GROUPS.find(
-        g => g.name.toLowerCase() === song.schoolGroup!.toLowerCase()
-    );
-    if (match) return match.name;
+const readLangHistory = (): string | null => {
+  try {
+    const list = JSON.parse(localStorage.getItem('lang-history') || '[]') as string[];
+    return list[0] ?? null;
+  } catch {
+    return null;
   }
-
-  if (song.ageRange) {
-    const nums = song.ageRange.match(/\d+/g);
-    if (nums && nums.length > 0) {
-      const upper = Number(nums[nums.length - 1]);
-      const group = getAgeGroup(upper);
-      if (group) return group.name;
-    }
-  }
-
-  return OTHER_KEY;
 };
 
+const chip = (active: boolean) =>
+  `rounded-full px-3 min-h-10 text-sm font-semibold transition-colors ${
+    active ? 'bg-y2k-purple text-background' : 'bg-muted text-foreground hover:bg-border'
+  }`;
+
+/**
+ * Domača stran (Član 3): »Nadaljuj, kjer si ostal« in priporočila po ravni CEFR
+ * namesto starostnih skupin 7–15 let.
+ */
 const Index = () => {
   const { songs } = useSongs();
-  const [search, setSearch] = useState('');
-  const [langFilter, setLangFilter] = useState('all');
-  const [recommendations, setRecommendations] = useState<string[]>([]);
+  const { user } = useAuth();
+  const [query, setQuery] = useState('');
+  const [language, setLanguage] = useState('all');
+  const [level, setLevel] = useState<CefrLevel | 'all'>('all');
+  const [genre, setGenre] = useState('all');
+  const [editingProfile, setEditingProfile] = useState(false);
+  const [myClass, setMyClass] = useState<ClassWithId | null>(null);
 
-  // Currently selected age group (set by the buttons only).
-  const [selectedGroup, setSelectedGroup] = useState<string | null>(null);
-
-  const sectionRefs = useRef<Record<string, HTMLElement | null>>({});
-
-  const scrollToGroup = (groupName: string) => {
-    sectionRefs.current[groupName]?.scrollIntoView({
-      behavior: 'smooth',
-      block: 'start',
-    });
-  };
-
-  // Clicking a button selects the group and scrolls to it.
-  const handleGroupClick = (groupName: string) => {
-    setSelectedGroup(groupName);
-    localStorage.setItem('user-age-group', groupName);
-    scrollToGroup(groupName);
-  };
-
+  // razred dijaka – za tedenski izziv
   useEffect(() => {
-    // Restore previously selected group (highlight only, no auto-scroll).
-    const savedGroup = localStorage.getItem('user-age-group');
-    if (savedGroup && AGE_GROUPS.some(g => g.name === savedGroup)) {
-      setSelectedGroup(savedGroup);
-    }
+    if (!user?.classId) { setMyClass(null); return; }
+    getClass(user.classId).then(setMyClass).catch(() => setMyClass(null));
+  }, [user?.classId]);
 
-    // Language-based recommendations.
-    const langHistory = JSON.parse(
-        localStorage.getItem('lang-history') || '[]'
-    ) as string[];
-    const recentSongs = JSON.parse(
-        localStorage.getItem('recent-songs') || '[]'
-    ) as string[];
+  const languageName = (code: string | null) => LANGUAGES.find(l => l.code === code)?.name ?? '';
 
-    if (langHistory.length > 0) {
-      const topLang = langHistory[0];
-      setRecommendations(
-          songs
-              .filter(s => s.language === topLang && !recentSongs.includes(s.id))
-              .map(s => s.id)
-      );
-    }
-  }, []);
+  // zadnja vaja na pesmi (vaje besednega zaklada niso vezane na eno pesem)
+  const last = user?.attempts.find(a => a.mode !== 'vocab' && songs.some(s => s.id === a.songId));
+  const lastSong = last ? songs.find(s => s.id === last.songId) : undefined;
+  const hasPracticed = (user?.attempts.length ?? 0) > 0;
 
-  // All songs (filtered by search/language), grouped by age group.
-  const sections = useMemo(() => {
-    const q = search.toLowerCase();
-
-    const visible = songs.filter(song => {
-      const matchesSearch =
-          q === '' ||
-          song.title.toLowerCase().includes(q) ||
-          song.artist.toLowerCase().includes(q);
-      const matchesLang = langFilter === 'all' || song.language === langFilter;
-      return matchesSearch && matchesLang;
-    });
-
-    const result = AGE_GROUPS.map(group => ({
-      key: group.name,
-      title: group.name,
-      range: `${group.min}–${group.max} let`,
-      songs: visible.filter(s => getSongGroupName(s) === group.name),
-    }));
-
-    result.push({
-      key: OTHER_KEY,
-      title: 'Ostale pesmi',
-      range: 'vse starosti',
-      songs: visible.filter(s => getSongGroupName(s) === OTHER_KEY),
-    });
-
-    return { list: result, total: visible.length };
-  }, [search, langFilter]);
-
-  const recommendedSongs = useMemo(
-      () => songs.filter(song => recommendations.includes(song.id)),
-      [recommendations]
+  const recommended = useMemo(
+    () =>
+      recommendSongs(
+        songs,
+        {
+          targetLanguage: user?.targetLanguage ?? null,
+          level: user?.level ?? null,
+          recentSongIds: (user?.attempts ?? []).map(a => a.songId),
+          fallbackLanguage: readLangHistory(),
+        },
+        4,
+      ),
+    [songs, user],
   );
+  const recLanguage = user?.targetLanguage ?? recommended[0]?.language ?? null;
+
+  const genres = useMemo(() => genresOf(songs), [songs]);
+  const visible = useMemo(() => filterSongs(songs, { query, language, level, genre }), [songs, query, language, level, genre]);
+  const groups = groupByLevel(visible).filter(g => g.songs.length > 0);
+  const filtersActive = query !== '' || language !== 'all' || level !== 'all' || genre !== 'all';
+
+  const resetFilters = () => { setQuery(''); setLanguage('all'); setLevel('all'); setGenre('all'); };
 
   return (
-      <div className="min-h-screen flex flex-col">
-        <Y2KHeader />
+    <div className="min-h-screen flex flex-col">
+      <Y2KHeader />
 
-        {/* Sticky age-group buttons: click one and the list jumps to it */}
-        <div className="sticky top-0 z-20 bg-background/95 backdrop-blur border-b-2 border-y2k-purple">
-          <div className="max-w-5xl mx-auto w-full px-4 py-3">
-            <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-              <span className="font-pixel text-y2k-purple whitespace-nowrap">
-                🎂 Koliko si star?
-              </span>
-
-              <div className="flex flex-wrap gap-2">
-                {AGE_GROUPS.map(group => (
-                    <button
-                        key={group.name}
-                        type="button"
-                        onClick={() => handleGroupClick(group.name)}
-                        aria-pressed={selectedGroup === group.name}
-                        className={`rounded-full px-4 py-2 text-sm font-pixel transition-colors ${
-                            selectedGroup === group.name
-                                ? 'bg-y2k-purple text-white'
-                                : 'bg-muted text-foreground hover:bg-y2k-purple hover:text-white'
-                        }`}
-                    >
-                      {group.min}–{group.max} let
-                    </button>
-                ))}
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <main className="flex-1 max-w-5xl mx-auto w-full px-4 py-7 sm:py-10">
-          {/* Welcome box */}
-          <div className="bevel-box p-6 sm:p-9 mb-7 text-center relative overflow-hidden">
-            <div className="text-4xl mb-2" aria-hidden="true">
-              🎶 ⭐ 🎤
-            </div>
-
-            <h2 className="font-pixel text-2xl sm:text-3xl text-y2k-purple mb-2">
-              Dobrodošel v SingLearn!
-            </h2>
-
-            <p className="font-retro text-foreground text-lg sm:text-xl">
-              Izberi pesem, zapoj zraven in odkrij nove besede! 🎵
-            </p>
-
-            <div className="flex justify-center flex-wrap gap-3 mt-5 text-sm font-pixel">
-            <span className="rounded-full bg-emerald-100 text-emerald-800 px-4 py-2">
-              🎤 Zapoj zraven
-            </span>
-              <span className="rounded-full bg-pink-100 text-pink-800 px-4 py-2">
-              ✏️ Igraj se z besedami
-            </span>
-            </div>
-          </div>
-
-          {/* Search & Filter */}
-          <div className="bevel-box p-5 sm:p-6 mb-7">
-            <h3 className="font-pixel text-lg text-y2k-purple mb-4">
-              🔍 Poišči naslednjo pesem
-            </h3>
-
-            <div className="flex flex-col sm:flex-row gap-3">
-              <div className="flex-1">
-                <input
-                    type="text"
-                    value={search}
-                    onChange={e => setSearch(e.target.value)}
-                    placeholder="Išči pesmi ali izvajalce ..."
-                    className="w-full bevel-box-inset px-4 py-3 font-retro text-foreground bg-background focus:outline-none focus:border-y2k-cyan placeholder:text-muted-foreground"
-                />
-              </div>
-
+      <main className="flex-1 max-w-5xl mx-auto w-full px-4 py-6 sm:py-8 space-y-6">
+        {/* Pozdrav / nadaljuj */}
+        {user ? (
+          <section aria-labelledby="hello" className="space-y-3">
+            <div className="flex flex-wrap items-end justify-between gap-2">
               <div>
-                <select
-                    value={langFilter}
-                    onChange={e => setLangFilter(e.target.value)}
-                    className="bevel-box-inset px-4 py-3 font-retro text-foreground bg-background focus:outline-none cursor-pointer"
-                >
-                  <option value="all">🌍 VSE JEZIKE</option>
-                  {LANGUAGES.map(lang => (
-                      <option key={lang.code} value={lang.code}>
-                        {lang.flag} {lang.name}
-                      </option>
-                  ))}
-                </select>
+                <p className="text-muted-foreground">Živjo, {user.username}</p>
+                <h1 id="hello" className="font-pixel text-2xl sm:text-3xl text-foreground">
+                  {hasPracticed ? 'Nadaljuj, kjer si ostal/a' : 'Začni s prvo pesmijo'}
+                </h1>
               </div>
+              <Link to="/profile" className="flex items-center gap-3 text-sm no-underline text-foreground">
+                <span className="flex items-center gap-1 rounded-full border-2 border-border px-3 py-1">
+                  <Flame className="h-4 w-4 text-y2k-orange" aria-hidden />
+                  Niz {displayedStreak(user.streak, user.lastActivity, new Date())}
+                </span>
+                <span className="rounded-full border-2 border-border px-3 py-1">Raven {levelFromXp(user.xp).level}</span>
+              </Link>
             </div>
+
+            {lastSong && last && (
+              <div className="bevel-box p-4 flex items-center gap-4">
+                <span className="text-3xl shrink-0" aria-hidden>{lastSong.languageFlag}</span>
+                <div className="flex-1 min-w-0">
+                  <p className="font-semibold text-foreground truncate">{lastSong.title}</p>
+                  <p className="text-sm text-muted-foreground truncate">
+                    {lastSong.artist} · {last.mode === 'sing' ? 'petje' : 'vrzeli'} · zadnjič {last.correct}/{last.total}
+                  </p>
+                  <div className="mt-2 h-1.5 rounded-full bg-muted" aria-hidden>
+                    <div
+                      className="h-1.5 rounded-full bg-y2k-purple"
+                      style={{ width: `${last.total ? Math.round((last.correct / last.total) * 100) : 0}%` }}
+                    />
+                  </div>
+                </div>
+                <Link
+                  to={`/${last.mode === 'sing' ? 'sing' : 'gaps'}/${lastSong.id}`}
+                  className="shrink-0 flex items-center gap-2 min-h-11 px-4 rounded-2xl bg-y2k-purple text-background font-semibold no-underline"
+                >
+                  <Play className="h-4 w-4" aria-hidden /> Vadi znova
+                </Link>
+              </div>
+            )}
+
+            {myClass && isChallengeActive(myClass.weeklyChallenge, new Date()) && (
+              <WeeklyChallengeCard challenge={myClass.weeklyChallenge} className={myClass.name} />
+            )}
+
+            {needsOnboarding(user) && user.role !== 'teacher' && (
+              <div className="rounded-2xl border-2 border-dashed border-border p-4 flex flex-wrap items-center justify-between gap-3">
+                <p className="text-sm text-foreground">
+                  Povej nam jezik, raven in cilj, pa ti bomo priporočali pesmi zate.
+                </p>
+                <button type="button" onClick={() => setEditingProfile(true)} className="min-h-11 px-4 rounded-2xl border-2 border-y2k-purple text-y2k-purple font-semibold">
+                  Izpolni (1 min)
+                </button>
+              </div>
+            )}
+          </section>
+        ) : (
+          <section className="bevel-box p-6 sm:p-8">
+            <h1 className="font-pixel text-2xl sm:text-3xl text-foreground">Uči se jezikov s pesmimi, ki jih poslušaš</h1>
+            <p className="text-muted-foreground mt-2 max-w-prose">
+              Poj zraven ali dopolnjuj manjkajoče besede, zbiraj XP in spremljaj napredek. Vaje trajajo do 5 minut, primerne so tudi za odmor.
+            </p>
+            <p className="text-sm text-muted-foreground mt-3">Prijavi se, da shraniš napredek in dobiš priporočila za svojo raven.</p>
+          </section>
+        )}
+
+        {/* Priporočila */}
+        {recommended.length > 0 && (
+          <section aria-labelledby="for-you">
+            <div className="flex flex-wrap items-baseline justify-between gap-2 mb-3">
+              <h2 id="for-you" className="font-pixel text-xl text-foreground">
+                Zate{recLanguage ? ` · ${languageName(recLanguage)}` : ''}{user?.level ? ` · ${user.level}` : ''}
+              </h2>
+              {!user?.level && <span className="text-sm text-muted-foreground">po jeziku zadnjih pesmi</span>}
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {recommended.map(song => <SongCard key={song.id} song={song} />)}
+            </div>
+          </section>
+        )}
+
+        {/* Iskanje in filtri */}
+        <section aria-labelledby="all-songs" className="space-y-4">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 id="all-songs" className="font-pixel text-xl text-foreground">
+              Vse pesmi <span className="text-base font-retro text-muted-foreground">({visible.length})</span>
+            </h2>
+            {filtersActive && (
+              <button type="button" onClick={resetFilters} className="text-sm font-semibold text-y2k-purple min-h-0">
+                Počisti filtre
+              </button>
+            )}
           </div>
 
-          {/* Recommendations */}
-          {recommendedSongs.length > 0 && (
-              <div className="bevel-box p-5 sm:p-6 mb-7">
-                <h3 className="font-pixel text-lg text-y2k-lime mb-4">
-                  ⭐ Izbrano zate
-                </h3>
+          <div className="flex flex-col sm:flex-row gap-3">
+            <label className="relative flex-1">
+              <span className="sr-only">Išči pesmi ali izvajalce</span>
+              <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" aria-hidden />
+              <input
+                type="search"
+                value={query}
+                onChange={e => setQuery(e.target.value)}
+                placeholder="Išči pesmi ali izvajalce …"
+                className="w-full bevel-box-inset pl-10 pr-4 py-3 text-foreground bg-background focus:outline-none focus:border-y2k-purple placeholder:text-muted-foreground"
+              />
+            </label>
+            <label>
+              <span className="sr-only">Jezik</span>
+              <select
+                value={language}
+                onChange={e => setLanguage(e.target.value)}
+                className="w-full sm:w-auto bevel-box-inset px-4 py-3 text-foreground bg-background focus:outline-none cursor-pointer"
+              >
+                <option value="all">Vsi jeziki</option>
+                {LANGUAGES.map(l => <option key={l.code} value={l.code}>{l.flag} {l.name}</option>)}
+              </select>
+            </label>
+          </div>
 
-                <div className="grid gap-3 sm:grid-cols-2">
-                  {recommendedSongs.map(song => (
-                      <SongCard key={song.id} song={song} />
-                  ))}
-                </div>
-              </div>
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Raven">
+            <button type="button" aria-pressed={level === 'all'} onClick={() => setLevel('all')} className={chip(level === 'all')}>Vse ravni</button>
+            {CEFR_LEVELS.map(l => (
+              <button key={l} type="button" aria-pressed={level === l} onClick={() => setLevel(l)} className={chip(level === l)}>{l}</button>
+            ))}
+          </div>
+          {genres.length > 1 && (
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Žanr">
+              <button type="button" aria-pressed={genre === 'all'} onClick={() => setGenre('all')} className={chip(genre === 'all')}>Vsi žanri</button>
+              {genres.map(g => (
+                <button key={g} type="button" aria-pressed={genre === g} onClick={() => setGenre(g)} className={chip(genre === g)}>{g}</button>
+              ))}
+            </div>
           )}
 
-          {/* Full song list, grouped by age */}
-          <h3 className="font-pixel text-lg text-y2k-cyan mb-4">
-            🎵 Vse pesmi{' '}
-            <span className="text-sm font-retro text-muted-foreground">
-            ({sections.total})
-          </span>
-          </h3>
+          {groups.length === 0 ? (
+            <div className="bevel-box p-6 text-center text-muted-foreground">
+              Ni pesmi za izbrane filtre.{' '}
+              <button type="button" onClick={resetFilters} className="text-y2k-purple font-semibold underline min-h-0">Počisti filtre</button>
+            </div>
+          ) : (
+            groups.map(g => (
+              <div key={g.level} className="space-y-3">
+                <h3 className="text-base font-semibold text-foreground">
+                  {g.level} <span className="font-normal text-muted-foreground">· {LEVEL_TEXT[g.level]} ({g.songs.length})</span>
+                </h3>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {g.songs.map(song => <SongCard key={song.id} song={song} />)}
+                </div>
+              </div>
+            ))
+          )}
+        </section>
+      </main>
 
-          <div className="space-y-7">
-            {sections.list.map(section => {
-              // Hide the catch-all section when it has nothing to show.
-              if (section.key === OTHER_KEY && section.songs.length === 0) {
-                return null;
-              }
-
-              const isActive = selectedGroup === section.key;
-
-              return (
-                  <section
-                      key={section.key}
-                      ref={el => {
-                        sectionRefs.current[section.key] = el;
-                      }}
-                      // Offset so the heading isn't hidden behind the sticky bar.
-                      className={`bevel-box p-5 sm:p-6 scroll-mt-28 ${
-                          isActive ? 'ring-2 ring-y2k-purple' : ''
-                      }`}
-                  >
-                    <h3 className="font-pixel text-lg text-y2k-purple mb-4">
-                      {section.title}{' '}
-                      <span className="text-sm font-retro text-muted-foreground">
-                    · {section.range} ({section.songs.length})
-                  </span>
-                    </h3>
-
-                    {section.songs.length === 0 ? (
-                        <p className="font-retro text-base text-muted-foreground">
-                          V tej skupini ni pesmi za izbran iskalni niz ali jezik.
-                        </p>
-                    ) : (
-                        <div className="grid gap-3 sm:grid-cols-2">
-                          {section.songs.map(song => (
-                              <SongCard key={song.id} song={song} />
-                          ))}
-                        </div>
-                    )}
-                  </section>
-              );
-            })}
-          </div>
-        </main>
-
-        <Y2KFooter />
-      </div>
+      <Y2KFooter />
+      {editingProfile && <Onboarding onClose={() => setEditingProfile(false)} />}
+    </div>
   );
 };
 
