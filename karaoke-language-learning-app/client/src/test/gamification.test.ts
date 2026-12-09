@@ -112,10 +112,23 @@ describe('značke', () => {
     expect(newBadges({ attempts: same, streak: 1, xp: 0 }, [])).not.toContain('explorer');
     expect(newBadges({ attempts: diff, streak: 1, xp: 0 }, [])).toContain('explorer');
   });
+  it('vaje besednega zaklada se ne štejejo kot pesmi', () => {
+    const four = ['s1', 's2', 's3', 's4'].map(id => a(id, 1, 5));
+    const withVocab = [...four, a('besedni-zaklad', 3, 5, { mode: 'vocab' })];
+    expect(newBadges({ attempts: withVocab, streak: 1, xp: 0 }, [])).not.toContain('explorer');
+  });
+  it('vsestranski zahteva vse tri načine', () => {
+    const two = [a('s1', 1, 5), a('s2', 1, 5, { mode: 'sing' })];
+    expect(newBadges({ attempts: two, streak: 1, xp: 0 }, [])).not.toContain('all-round');
+  });
   it('vsestranski, težka kategorija, nizi in raven 5', () => {
     const got = newBadges(
       {
-        attempts: [a('s1', 4, 5, { difficulty: 'hard' }), a('s2', 2, 5, { mode: 'sing' })],
+        attempts: [
+          a('s1', 4, 5, { difficulty: 'hard' }),
+          a('s2', 2, 5, { mode: 'sing' }),
+          a('besedni-zaklad', 2, 5, { mode: 'vocab' }),
+        ],
         streak: 7,
         xp: 1000,
       },

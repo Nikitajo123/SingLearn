@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Flame, Play, Search } from 'lucide-react';
 import { LANGUAGES } from '@/data/songs';
@@ -12,6 +12,9 @@ import { displayedStreak, levelFromXp } from '@/lib/gamification';
 import { needsOnboarding } from '@/lib/learnerProfile';
 import { CEFR_LEVELS, filterSongs, genresOf, groupByLevel, recommendSongs } from '@/lib/recommend';
 import type { CefrLevel } from '@/lib/model';
+import WeeklyChallengeCard from '@/components/WeeklyChallengeCard';
+import { isChallengeActive } from '@/lib/challenge';
+import { getClass, type ClassWithId } from '@/lib/classes';
 
 const LEVEL_TEXT: Record<CefrLevel, string> = {
   A2: 'osnove, jasna in počasnejša besedila',
@@ -45,11 +48,20 @@ const Index = () => {
   const [level, setLevel] = useState<CefrLevel | 'all'>('all');
   const [genre, setGenre] = useState('all');
   const [editingProfile, setEditingProfile] = useState(false);
+  const [myClass, setMyClass] = useState<ClassWithId | null>(null);
+
+  // razred dijaka – za tedenski izziv
+  useEffect(() => {
+    if (!user?.classId) { setMyClass(null); return; }
+    getClass(user.classId).then(setMyClass).catch(() => setMyClass(null));
+  }, [user?.classId]);
 
   const languageName = (code: string | null) => LANGUAGES.find(l => l.code === code)?.name ?? '';
 
-  const last = user?.attempts[0];
+  // zadnja vaja na pesmi (vaje besednega zaklada niso vezane na eno pesem)
+  const last = user?.attempts.find(a => a.mode !== 'vocab' && songs.some(s => s.id === a.songId));
   const lastSong = last ? songs.find(s => s.id === last.songId) : undefined;
+  const hasPracticed = (user?.attempts.length ?? 0) > 0;
 
   const recommended = useMemo(
     () =>
@@ -86,7 +98,7 @@ const Index = () => {
               <div>
                 <p className="text-muted-foreground">Živjo, {user.username}</p>
                 <h1 id="hello" className="font-pixel text-2xl sm:text-3xl text-foreground">
-                  {lastSong ? 'Nadaljuj, kjer si ostal/a' : 'Začni s prvo pesmijo'}
+                  {hasPracticed ? 'Nadaljuj, kjer si ostal/a' : 'Začni s prvo pesmijo'}
                 </h1>
               </div>
               <Link to="/profile" className="flex items-center gap-3 text-sm no-underline text-foreground">
@@ -120,6 +132,10 @@ const Index = () => {
                   <Play className="h-4 w-4" aria-hidden /> Vadi znova
                 </Link>
               </div>
+            )}
+
+            {myClass && isChallengeActive(myClass.weeklyChallenge, new Date()) && (
+              <WeeklyChallengeCard challenge={myClass.weeklyChallenge} className={myClass.name} />
             )}
 
             {needsOnboarding(user) && user.role !== 'teacher' && (

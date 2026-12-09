@@ -157,16 +157,17 @@ export const BADGES: Badge[] = [
     name: 'Raziskovalec',
     description: 'Vadi na 5 različnih pesmih.',
     icon: 'Compass',
-    earned: s => new Set(s.attempts.map(a => a.songId)).size >= 5,
+    // vaja v načinu Besedni zaklad ni pesem
+    earned: s => new Set(s.attempts.filter(a => a.mode !== 'vocab').map(a => a.songId)).size >= 5,
   },
   {
     id: 'all-round',
     name: 'Vsestranski',
-    description: 'Preizkusi način z vrzelmi in petje.',
+    description: 'Preizkusi vse tri načine: vrzeli, petje in besede.',
     icon: 'Mic',
     earned: s => {
       const modes = new Set(s.attempts.map(a => a.mode));
-      return modes.has('gap') && modes.has('sing');
+      return modes.has('gap') && modes.has('sing') && modes.has('vocab');
     },
   },
   {
