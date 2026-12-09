@@ -2,7 +2,7 @@ import { useState, useRef, useMemo } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { useSongs } from '@/context/SongsContext';
 import { INSTRUCTION_LANGUAGES, type SchoolYear } from '@/lib/model';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import {
   CalendarCheck, Compass, Flame, Lock, Mic, Music, Sparkles, Star, Trophy, type LucideIcon,
@@ -43,7 +43,7 @@ const Profile = () => {
   const [langInput, setLangInput] = useState('sl');
 
   if (loading) return null;
-  if (!user || !stats) { navigate('/'); return null; }
+  if (!user || !stats) return <Navigate to="/" replace />;
 
   const { level, streak, weeks, weak } = stats;
   const earned = new Set(user.badges);
