@@ -68,6 +68,11 @@ const Y2KHeader = () => {
                 🏫 Razred
               </Link>
             )}
+            {user && (
+              <Link to="/vocab" className="bevel-box px-4 py-2 text-y2k-pink hover:text-y2k-lime no-underline text-sm font-pixel transition-colors">
+                📚 Besede
+              </Link>
+            )}
           </nav>
         </div>
 

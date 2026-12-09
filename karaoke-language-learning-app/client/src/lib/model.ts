@@ -98,4 +98,5 @@ export interface VocabDoc {
   songId: string;
   box: number;                 // Leitnerjeva škatla 1–5
   nextReview: Timestamp;
+  context?: string | null;     // vrstica pesmi z besedo (član 2)
 }
