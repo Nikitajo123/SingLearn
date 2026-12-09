@@ -72,12 +72,19 @@ export interface AttemptDoc extends ExerciseResult {
   createdAt: Timestamp;
 }
 
+/** Tedenski izziv razreda (član 3): učitelj izbere pesem in ciljni rezultat za tekoči teden. */
+export interface WeeklyChallenge {
+  songId: string;
+  minScore: number;            // ciljni rezultat v % (npr. 80)
+  weekStart: string;           // ponedeljek tedna, YYYY-MM-DD – izziv velja samo ta teden
+}
+
 /** classes/{classId} */
 export interface ClassDoc {
   code: string;                // 6-mestna koda za pridružitev
   teacherUid: string;
   name: string;
-  weeklyChallenge: string | null;
+  weeklyChallenge: WeeklyChallenge | null;
   leaderboardEnabled: boolean; // učitelj vklopi lestvico razreda (privzeto izklopljena)
   createdAt: Timestamp;
 }

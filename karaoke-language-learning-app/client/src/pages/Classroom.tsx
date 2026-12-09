@@ -3,6 +3,9 @@ import { useAuth } from '@/context/AuthContext';
 import Y2KHeader from '@/components/Y2KHeader';
 import Y2KFooter from '@/components/Y2KFooter';
 import LeaderboardTable from '@/components/LeaderboardTable';
+import WeeklyChallengeCard from '@/components/WeeklyChallengeCard';
+import WeeklyChallengeEditor from '@/components/WeeklyChallengeEditor';
+import { isChallengeActive } from '@/lib/challenge';
 import { setLeaderboardEnabled, setLeaderboardOptIn } from '@/lib/leaderboard';
 import {
   createClass,
@@ -15,8 +18,8 @@ import {
   type StudentProgress,
 } from '@/lib/classes';
 
-const inputCls = 'w-full bevel-box-inset px-3 py-2 font-retro text-y2k-cyan bg-background focus:outline-none';
-const btnCls = 'bevel-box px-3 py-2 font-pixel text-[9px] transition-colors disabled:opacity-50';
+const inputCls = 'w-full bevel-box-inset px-3 py-2 text-y2k-cyan bg-background focus:outline-none';
+const btnCls = 'bevel-box px-3 py-2 font-semibold text-sm transition-colors disabled:opacity-50';
 
 const Classroom = () => {
   const { user, loading, setClassId, setShowOnLeaderboard } = useAuth();
@@ -152,21 +155,21 @@ const Classroom = () => {
         <h2 className="font-pixel text-sm text-y2k-yellow">🏫 RAZRED</h2>
 
         {loading ? null : !user ? (
-          <div className="bevel-box p-4 font-retro text-y2k-cyan">
+          <div className="bevel-box p-4 text-y2k-cyan">
             Za razrede se moraš prijaviti (gumb LOGIN zgoraj).
           </div>
         ) : !ready ? (
-          <div className="bevel-box p-4 font-pixel text-[9px] text-muted-foreground">NALAGANJE ...</div>
+          <div className="bevel-box p-4 font-semibold text-sm text-muted-foreground">NALAGANJE ...</div>
         ) : (
           <>
-            {error && <p className="font-pixel text-[8px] text-y2k-pink">{error}</p>}
+            {error && <p className="font-semibold text-sm text-y2k-pink">{error}</p>}
 
             {/* ---------- Dijak ---------- */}
             <section className="bevel-box p-4 space-y-3">
-              <h3 className="font-pixel text-[10px] text-y2k-lime">🎒 MOJ RAZRED</h3>
+              <h3 className="font-pixel text-xs text-y2k-lime">🎒 MOJ RAZRED</h3>
               {studentClass ? (
                 <div className="flex items-center justify-between flex-wrap gap-3">
-                  <p className="font-retro text-y2k-cyan">
+                  <p className="text-y2k-cyan">
                     Včlanjen/a si v razred <span className="text-y2k-yellow">{studentClass.name}</span>
                   </p>
                   <button onClick={handleLeave} disabled={busy} className={`${btnCls} text-y2k-pink hover:text-y2k-yellow`}>
@@ -175,12 +178,16 @@ const Classroom = () => {
                 </div>
               ) : null}
 
+              {studentClass && isChallengeActive(studentClass.weeklyChallenge, new Date()) && (
+                <WeeklyChallengeCard challenge={studentClass.weeklyChallenge} className={studentClass.name} />
+              )}
+
               {studentClass && (
                 <div className="space-y-2 pt-2 border-t border-border">
-                  <h4 className="font-pixel text-[9px] text-y2k-yellow">🏆 LESTVICA RAZREDA</h4>
+                  <h4 className="font-pixel text-xs text-y2k-yellow">🏆 LESTVICA RAZREDA</h4>
                   {studentClass.leaderboardEnabled ? (
                     <>
-                      <label className="flex items-center gap-2 font-retro text-y2k-cyan cursor-pointer">
+                      <label className="flex items-center gap-2 text-y2k-cyan cursor-pointer">
                         <input
                           type="checkbox"
                           checked={user.showOnLeaderboard}
@@ -192,7 +199,7 @@ const Classroom = () => {
                       <LeaderboardTable classId={studentClass.id} highlightUid={user.uid} refreshKey={lbRefresh} />
                     </>
                   ) : (
-                    <p className="font-retro text-muted-foreground">Učitelj lestvice za ta razred ni vklopil.</p>
+                    <p className="text-muted-foreground">Učitelj lestvice za ta razred ni vklopil.</p>
                   )}
                 </div>
               )}
@@ -215,7 +222,7 @@ const Classroom = () => {
 
             {/* ---------- Učitelj ---------- */}
             <section className="bevel-box p-4 space-y-3">
-              <h3 className="font-pixel text-[10px] text-y2k-purple">👩‍🏫 RAZREDI, KI JIH VODIM</h3>
+              <h3 className="font-pixel text-xs text-y2k-purple">👩‍🏫 RAZREDI, KI JIH VODIM</h3>
 
               <div className="flex gap-2 flex-wrap">
                 <input
@@ -245,13 +252,13 @@ const Classroom = () => {
 
               {selected && (
                 <div className="space-y-3">
-                  <p className="font-retro text-y2k-cyan">
+                  <p className="text-y2k-cyan">
                     Koda za pridružitev:{' '}
                     <span className="font-pixel text-sm text-y2k-yellow tracking-widest select-all">{selected.code}</span>
                   </p>
 
                   <div className="flex items-center gap-3 flex-wrap">
-                    <span className="font-retro text-y2k-cyan">
+                    <span className="text-y2k-cyan">
                       🏆 Lestvica razreda: {selected.leaderboardEnabled ? 'vklopljena' : 'izklopljena'}
                     </span>
                     <button
@@ -264,15 +271,24 @@ const Classroom = () => {
                   </div>
                   {selected.leaderboardEnabled && <LeaderboardTable classId={selected.id} />}
 
+                  <WeeklyChallengeEditor
+                    cls={selected}
+                    students={progress}
+                    onChange={updated => {
+                      setSelected(updated);
+                      setTeacherClasses(prev => prev.map(c => (c.id === updated.id ? updated : c)));
+                    }}
+                  />
+
                   {progress === null ? (
-                    <p className="font-pixel text-[9px] text-muted-foreground">NALAGANJE NAPREDKA ...</p>
+                    <p className="font-semibold text-sm text-muted-foreground">NALAGANJE NAPREDKA ...</p>
                   ) : progress.length === 0 ? (
-                    <p className="font-retro text-muted-foreground">
+                    <p className="text-muted-foreground">
                       V razredu še ni dijakov. Deli kodo, da se pridružijo.
                     </p>
                   ) : (
                     <div className="overflow-x-auto">
-                      <table className="w-full font-retro text-sm">
+                      <table className="w-full text-sm">
                         <thead>
                           <tr className="text-y2k-lime text-left">
                             <th className="py-1 pr-3">Dijak</th>
