@@ -32,7 +32,7 @@ const GapMode = () => {
   const { songId } = useParams();
   const { songs } = useSongs();
   const song = songs.find(s => s.id === songId);
-  const { url: audioUrl } = useAudioUrl(songId);
+  const { url: audioUrl, error: audioError } = useAudioUrl(songId);
   const { user, addToHistory, toggleFavorite } = useAuth();
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [submitted, setSubmitted] = useState(false);
@@ -257,6 +257,11 @@ const GapMode = () => {
             </div>
           </div>
 
+          {audioError && (
+            <p className="text-sm text-muted-foreground mb-4" role="status">
+              {audioError} Vaja deluje tudi brez zvoka.
+            </p>
+          )}
           {/* Audio player (sticky) */}
           <div className="sticky top-2 z-30 bevel-box p-3 mb-4 flex items-center gap-3 flex-wrap bg-background/95 backdrop-blur-sm shadow-[0_4px_12px_rgba(0,0,0,0.25)]">
             <span className="font-semibold text-sm text-y2k-yellow">🎵 PREDVAJANJE:</span>
@@ -382,9 +387,11 @@ const GapMode = () => {
                         );
                       })}
                     </div>
-                    <p className="text-sm text-muted-foreground mt-1">
-                      💡 {line.translation}
-                    </p>
+                    {line.translation && (
+                      <p className="text-sm text-muted-foreground mt-1">
+                        💡 {line.translation}
+                      </p>
+                    )}
                   </div>
               );
             })}

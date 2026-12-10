@@ -7,7 +7,12 @@ const app = express();
 const PORT = process.env.PORT || 3000;
 const SIGNED_URL_TTL = 60 * 60; // povezava velja 1 uro
 
-app.use(cors({ origin: process.env.CLIENT_ORIGIN?.split(",") ?? "*" }));
+// V produkciji nastavi CLIENT_ORIGIN (več naslovov ločiš z vejico); brez tega dovolimo samo lokalni razvoj
+const allowedOrigins = process.env.CLIENT_ORIGIN?.split(",").map(o => o.trim()) ?? [
+  "http://localhost:5173",
+  "http://localhost:8080",
+];
+app.use(cors({ origin: allowedOrigins }));
 app.use(express.json());
 
 app.get("/", (req, res) => {

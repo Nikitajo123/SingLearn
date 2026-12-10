@@ -42,6 +42,15 @@ service cloud.firestore {
             || request.resource.data.schoolYear in [1, 2, 3, 4]);
     }
 
+    // XP in niz sta nenegativni celi števili (vrednosti izračuna odjemalec, zato vsaj preverimo obliko)
+    function validProgress() {
+      return request.resource.data.get('xp', 0) is int
+        && request.resource.data.get('xp', 0) >= 0
+        && request.resource.data.get('streak', 0) is int
+        && request.resource.data.get('streak', 0) >= 0
+        && request.resource.data.get('streak', 0) <= 3660;
+    }
+
     // spremenjena so samo navedena polja
     function onlyChanges(fields) {
       return request.resource.data.diff(resource.data).affectedKeys().hasOnly(fields);
@@ -65,8 +74,11 @@ service cloud.firestore {
         && request.resource.data.uid == resource.data.uid
         && request.resource.data.email == resource.data.email
         && request.resource.data.createdAt == resource.data.createdAt
+        // vloga se lahko samo povzpne (student -> teacher ob ustvarjanju razreda), nikoli ne pade
         && request.resource.data.role in ['student', 'teacher']
+        && (resource.data.role == 'student' || request.resource.data.role == 'teacher')
         && request.resource.data.get('showOnLeaderboard', false) is bool
+        && validProgress()
         && minimalUserData()
         && (request.resource.data.classId == null
             || exists(/databases/$(database)/documents/classes/$(request.resource.data.classId)));
@@ -92,6 +104,10 @@ service cloud.firestore {
         && request.resource.data.score is int
         && request.resource.data.score >= 0
         && request.resource.data.score <= 100
+        && request.resource.data.correct is int
+        && request.resource.data.total is int
+        && request.resource.data.correct >= 0
+        && request.resource.data.correct <= request.resource.data.total
         && request.resource.data.mode in ['gap', 'sing', 'vocab'];
 
       // ob pridružitvi/izstopu dijak posodobi classId svojih poskusov (v istem batchu kot users)
@@ -145,8 +161,16 @@ service cloud.firestore {
           && request.resource.data.nickname == userAfter().nickname
           && request.resource.data.keys().hasOnly(
                ['uid', 'nickname', 'xp', 'streak', 'attempts', 'totalScore', 'updatedAt'])
+          && request.resource.data.xp is int
+          && request.resource.data.xp >= 0
+          && request.resource.data.xp <= userAfter().get('xp', 0)   // ne več, kot ima dijak v svojem profilu
+          && request.resource.data.streak is int
+          && request.resource.data.streak >= 0
+          && request.resource.data.streak <= 3660
           && request.resource.data.attempts is int
+          && request.resource.data.attempts >= 0
           && request.resource.data.totalScore is int
+          && request.resource.data.totalScore >= 0
           && request.resource.data.totalScore <= request.resource.data.attempts * 100;
 
         // izpis z lestvice ali odstranitev s strani učitelja

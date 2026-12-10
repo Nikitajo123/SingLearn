@@ -7,11 +7,27 @@ import Y2KFooter from '@/components/Y2KFooter';
 import { useAuth } from '@/context/AuthContext';
 import { speechLang, scoreLine, lineAt, summarizeSinging, PLAYBACK_SPEEDS, LINE_PASS_SCORE } from '@/lib/sing';
 
+// Minimalni tipi za Web Speech API (ni v privzetih lib.dom tipih)
+interface SpeechResultEvent {
+  results: ArrayLike<ArrayLike<{ transcript: string }>>;
+}
+interface SpeechRecognitionLike {
+  continuous: boolean;
+  interimResults: boolean;
+  lang: string;
+  onresult: ((e: SpeechResultEvent) => void) | null;
+  onerror: ((e: { error: string }) => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+}
+type SpeechRecognitionCtor = new () => SpeechRecognitionLike;
+
 const SingMode = () => {
   const { songId } = useParams();
   const { songs } = useSongs();
   const song = songs.find(s => s.id === songId);
-  const { url: audioUrl } = useAudioUrl(songId);
+  const { url: audioUrl, error: audioError } = useAudioUrl(songId);
   const [currentLine, setCurrentLine] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
   const [isListening, setIsListening] = useState(false);
@@ -26,7 +42,7 @@ const SingMode = () => {
   const savedRef = useRef(false);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const startTimeRef = useRef<number>(0);
-  const recognitionRef = useRef<any>(null);
+  const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const isPlayingRef = useRef(false);
   const prevLineRef = useRef(0);
   const audioRef = useRef<HTMLAudioElement>(null);
@@ -48,7 +64,11 @@ const SingMode = () => {
   }, []);
 
   const startListening = useCallback(() => {
-    const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    const w = window as unknown as {
+      SpeechRecognition?: SpeechRecognitionCtor;
+      webkitSpeechRecognition?: SpeechRecognitionCtor;
+    };
+    const SR = w.SpeechRecognition || w.webkitSpeechRecognition;
     if (!SR) return;
 
     if (recognitionRef.current) return;
@@ -62,8 +82,7 @@ const SingMode = () => {
 
     // jezik prepoznavanja govora = jezik pesmi (es-ES, sl-SI …), privzeto en-US
     recognition.lang = speechLang(song?.language);
-    console.log("Speech recognition language set to:", recognition.lang);
-    recognition.onresult = (event: any) => {
+    recognition.onresult = (event: SpeechResultEvent) => {
       let full = '';
       for (let i = 0; i < event.results.length; i++) {
         full += event.results[i][0].transcript;
@@ -72,12 +91,10 @@ const SingMode = () => {
 
       // Show only the part sung since the current line started.
       const lineText = full.slice(consumedLengthRef.current).trim();
-      console.log("Transcript updated:", lineText);
       setTranscript(lineText);
     };
 
-    recognition.onerror = (e: any) => {
-      console.log("Speech error:", e.error);
+    recognition.onerror = (e: { error: string }) => {
 
       if (e.error === "not-allowed") {
         stopListening();
@@ -94,7 +111,6 @@ const SingMode = () => {
       }
     };
     recognition.onend = () => {
-      console.log("Recognition ended");
 
       recognitionRef.current = null;
 
@@ -113,7 +129,6 @@ const SingMode = () => {
 
   const handlePlay = async () => {
     if (!song) {
-      console.log("Cannot start singing: song not found");
       return;
     }
 
@@ -123,7 +138,6 @@ const SingMode = () => {
       return;
     }
 
-    console.log("Starting song:", song.title);
 
     // reset audio to beginning
     if (audioRef.current) {
@@ -131,8 +145,8 @@ const SingMode = () => {
 
       try {
         await audioRef.current.play();
-      } catch (err) {
-        console.log("Audio play failed:", err);
+      } catch {
+        // brskalnik je blokiral samodejno predvajanje; govor se vseeno ocenjuje
       }
     }
 
@@ -173,14 +187,16 @@ const SingMode = () => {
   const audioSpeed = () => audioRef.current?.playbackRate || 1;
 
   /** Oceni vrstico in si zapomni manjkajoče besede. */
-  const recordLine = (lineIdx: number, spoken: string) => {
+  const recordLine = useCallback((lineIdx: number, spoken: string) => {
     if (!song || !spoken) return;
-    const result = scoreLine(song.lyrics[lineIdx].text, spoken);
+    const line = song.lyrics[lineIdx];
+    if (!line) return;
+    const result = scoreLine(line.text, spoken);
     scoresRef.current = { ...scoresRef.current, [lineIdx]: result.score };
     missedRef.current = { ...missedRef.current, [lineIdx]: result.missed };
     setScores(scoresRef.current);
     setMissed(missedRef.current);
-  };
+  }, [song]);
 
   const handleStop = useCallback(() => {
     if (timerRef.current) clearInterval(timerRef.current);
@@ -210,7 +226,7 @@ const SingMode = () => {
     isPlayingRef.current = false;
 
     stopListening();
-  }, [stopListening, song, user, addToHistory]);
+  }, [stopListening, song, user, addToHistory, recordLine]);
 
   /** Skoči na začetek vrstice (ponovi vrstico ali se vrni na prejšnjo). */
   const seekToLine = (lineIdx: number) => {
@@ -275,7 +291,7 @@ const SingMode = () => {
       setTranscript('');
       prevLineRef.current = currentLine;
     }
-  }, [currentLine, isPlaying, transcript, song]);
+  }, [currentLine, isPlaying, transcript, song, recordLine]);
 
   if (!song) {
     return (
@@ -343,6 +359,11 @@ const SingMode = () => {
                 <span className="font-semibold text-sm text-y2k-lime blink">▶ PREDVAJA SE</span>
             )}
           </div>
+          {audioError && (
+            <p className="text-sm text-muted-foreground mb-4" role="status">
+              {audioError} Vaja deluje tudi brez zvoka.
+            </p>
+          )}
           <div className="bevel-box p-4 mb-4 flex items-center justify-center gap-4">
             {!isPlaying ? (
                 <button onClick={handlePlay} className="bevel-box px-6 py-2 font-semibold text-sm text-y2k-lime hover:text-y2k-yellow transition-colors">
@@ -410,7 +431,9 @@ const SingMode = () => {
                     }`}>
                       {line.text}
                     </p>
-                    <p className="text-sm text-muted-foreground">{line.translation}</p>
+                    {line.translation && (
+                      <p className="text-sm text-muted-foreground">{line.translation}</p>
+                    )}
                     {scores[i] !== undefined && (
                         <span className={`font-semibold text-sm ${
                             scores[i] >= 70 ? 'text-y2k-lime' : scores[i] >= 40 ? 'text-y2k-yellow' : 'text-y2k-pink'

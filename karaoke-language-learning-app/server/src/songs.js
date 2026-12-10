@@ -23,6 +23,14 @@ const AUDIO_FILES = {
   "happy-pharrell-williams": "happy.mp3",
   "try-everything": "tryEverything.mp3",
   "hall-of-fame": "hallOfFame.mp3",
+  // javna domena (posnetke je izbral član 3; preveri licenco posnetka, ne le pesmi)
+  "scarborough-fair": "scarborough-fair.mp3",
+  "shenandoah": "shenandoah.mp3",
+  "a-la-claire-fontaine": "a-la-claire-fontaine.mp3",
+  "die-gedanken-sind-frei": "die-gedanken-sind-frei.mp3",
+  "ode-an-die-freude": "ode-an-die-freude.mp3",
+  "santa-lucia": "santa-lucia.mp3",
+  "the-water-is-wide": "the-water-is-wide.mp3", // posnetek Karla Bonoff: pravice potrdi član 3
 };
 
 async function uploadAudio(songId) {

@@ -9,8 +9,9 @@ import type { Song, LyricLine } from './songs';
  * deluje tudi brez glasbe. Ko član 3 izbere posnetek v javni domeni (npr. Wikimedia Commons),
  * se časi uskladijo s posnetkom in doda audioUrl.
  */
-const timed = (seconds: number, lines: [string, string][]): LyricLine[] =>
-  lines.map(([text, translation], i) => ({ time: Math.round(i * seconds * 100) / 100, text, translation }));
+// start = sekunda, ko v posnetku začne petje; vrstice nato sledijo vsakih `seconds` sekund
+const timed = (seconds: number, start: number, lines: [string, string][]): LyricLine[] =>
+  lines.map(([text, translation], i) => ({ time: Math.round((start + i * seconds) * 100) / 100, text, translation }));
 
 const PD = 'Javna domena (ljudska pesem)';
 
@@ -27,7 +28,7 @@ export const publicDomainSongs: Song[] = [
     genre: 'Folk',
     lyricsSource: 'Tradicionalna angleška balada',
     lyricsLicense: PD,
-    lyrics: timed(6, [
+    lyrics: timed(6, 8, [
       ['Are you going to Scarborough Fair?', 'Greš na sejem v Scarborough?'],
       ['Parsley, sage, rosemary and thyme', 'Peteršilj, žajbelj, rožmarin in timijan'],
       ['Remember me to one who lives there', 'Pozdravi mi nekoga, ki živi tam'],
@@ -54,7 +55,7 @@ export const publicDomainSongs: Song[] = [
     genre: 'Folk',
     lyricsSource: 'Tradicionalna škotska pesem',
     lyricsLicense: PD,
-    lyrics: timed(6, [
+    lyrics: timed(6, 12, [
       ['The water is wide, I can\'t cross over', 'Voda je široka, ne morem čez'],
       ['And neither have I wings to fly', 'In nimam kril, da bi letel'],
       ['Give me a boat that can carry two', 'Daj mi čoln, ki lahko pelje dva'],
@@ -77,7 +78,7 @@ export const publicDomainSongs: Song[] = [
     genre: 'Folk',
     lyricsSource: 'Tradicionalna ameriška pesem (19. stoletje)',
     lyricsLicense: PD,
-    lyrics: timed(6, [
+    lyrics: timed(6, 10, [
       ['Oh Shenandoah, I long to see you', 'Oh, Shenandoah, hrepenim, da te vidim'],
       ['Away, you rolling river', 'Proč, ti valovita reka'],
       ['Oh Shenandoah, I long to see you', 'Oh, Shenandoah, hrepenim, da te vidim'],
@@ -86,29 +87,6 @@ export const publicDomainSongs: Song[] = [
       ['Away, you rolling river', 'Proč, ti valovita reka'],
       ['For her I\'d cross your roaming waters', 'Zanjo bi prečkal tvoje deroče vode'],
       ['Away, I\'m bound away, across the wide Missouri', 'Proč, odhajam, čez široko reko Missouri'],
-    ]),
-  },
-  {
-    id: 'greensleeves',
-    title: 'Greensleeves',
-    artist: 'Ljudska (Anglija, 16. stoletje)',
-    language: 'en',
-    languageFlag: '🇬🇧',
-    difficulty: 'hard',
-    level: 'B2',
-    bpm: 80,
-    genre: 'Folk',
-    lyricsSource: 'Tradicionalna angleška pesem (1580)',
-    lyricsLicense: PD,
-    lyrics: timed(6, [
-      ['Alas, my love, you do me wrong', 'Ah, ljubezen moja, krivico mi delaš'],
-      ['To cast me off discourteously', 'Ko me tako nevljudno zavržeš'],
-      ['For I have loved you well and long', 'Saj sem te ljubil dobro in dolgo'],
-      ['Delighting in your company', 'In užival v tvoji družbi'],
-      ['Greensleeves was all my joy', 'Zeleni rokavi so bili vse moje veselje'],
-      ['Greensleeves was my delight', 'Zeleni rokavi so bili moja radost'],
-      ['Greensleeves was my heart of gold', 'Zeleni rokavi so bili moje zlato srce'],
-      ['And who but my lady Greensleeves', 'In kdo drug kot moja gospa Zeleni rokavi'],
     ]),
   },
   {
@@ -123,7 +101,7 @@ export const publicDomainSongs: Song[] = [
     genre: 'Folk',
     lyricsSource: 'Tradicionalna francoska pesem (17. stoletje)',
     lyricsLicense: PD,
-    lyrics: timed(6, [
+    lyrics: timed(6, 25, [
       ['À la claire fontaine, m\'en allant promener', 'Ko sem se šel sprehajat k bistremu studencu'],
       ['J\'ai trouvé l\'eau si belle que je m\'y suis baigné', 'Je bila voda tako lepa, da sem se v njej okopal'],
       ['Il y a longtemps que je t\'aime, jamais je ne t\'oublierai', 'Že dolgo te ljubim, nikoli te ne bom pozabil'],
@@ -146,7 +124,7 @@ export const publicDomainSongs: Song[] = [
     genre: 'Folk',
     lyricsSource: 'Tradicionalna nemška pesem (okoli 1800)',
     lyricsLicense: PD,
-    lyrics: timed(6, [
+    lyrics: timed(6, 0, [
       ['Die Gedanken sind frei, wer kann sie erraten?', 'Misli so svobodne, kdo jih lahko ugane?'],
       ['Sie fliehen vorbei wie nächtliche Schatten', 'Švignejo mimo kot nočne sence'],
       ['Kein Mensch kann sie wissen, kein Jäger erschießen', 'Nihče jih ne more poznati, noben lovec ustreliti'],
@@ -169,7 +147,7 @@ export const publicDomainSongs: Song[] = [
     genre: 'Klasična',
     lyricsSource: 'Friedrich Schiller, 1785 (himna EU)',
     lyricsLicense: 'Javna domena (Schiller †1805, Beethoven †1827)',
-    lyrics: timed(6, [
+    lyrics: timed(6, 18, [
       ['Freude, schöner Götterfunken', 'Radost, lepa božja iskra'],
       ['Tochter aus Elysium', 'Hči iz Elizija'],
       ['Wir betreten feuertrunken', 'Opiti od ognja stopamo'],
@@ -192,7 +170,7 @@ export const publicDomainSongs: Song[] = [
     genre: 'Neapeljska pesem',
     lyricsSource: 'Teodoro Cottrau, 1849',
     lyricsLicense: 'Javna domena (Cottrau †1879)',
-    lyrics: timed(6, [
+    lyrics: timed(6, 15, [
       ['Sul mare luccica l\'astro d\'argento', 'Na morju se blešči srebrna zvezda'],
       ['Placida è l\'onda, prospero è il vento', 'Val je miren, veter je ugoden'],
       ['Venite all\'agile barchetta mia', 'Pridite v moj hitri čoln'],
