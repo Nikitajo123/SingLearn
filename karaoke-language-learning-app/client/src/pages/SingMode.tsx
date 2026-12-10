@@ -27,7 +27,7 @@ const SingMode = () => {
   const { songId } = useParams();
   const { songs } = useSongs();
   const song = songs.find(s => s.id === songId);
-  const { url: audioUrl } = useAudioUrl(songId);
+  const { url: audioUrl, error: audioError } = useAudioUrl(songId);
   const [currentLine, setCurrentLine] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
   const [isListening, setIsListening] = useState(false);
@@ -359,6 +359,11 @@ const SingMode = () => {
                 <span className="font-semibold text-sm text-y2k-lime blink">▶ PREDVAJA SE</span>
             )}
           </div>
+          {audioError && (
+            <p className="text-sm text-muted-foreground mb-4" role="status">
+              {audioError} Vaja deluje tudi brez zvoka.
+            </p>
+          )}
           <div className="bevel-box p-4 mb-4 flex items-center justify-center gap-4">
             {!isPlaying ? (
                 <button onClick={handlePlay} className="bevel-box px-6 py-2 font-semibold text-sm text-y2k-lime hover:text-y2k-yellow transition-colors">
@@ -426,7 +431,9 @@ const SingMode = () => {
                     }`}>
                       {line.text}
                     </p>
-                    <p className="text-sm text-muted-foreground">{line.translation}</p>
+                    {line.translation && (
+                      <p className="text-sm text-muted-foreground">{line.translation}</p>
+                    )}
                     {scores[i] !== undefined && (
                         <span className={`font-semibold text-sm ${
                             scores[i] >= 70 ? 'text-y2k-lime' : scores[i] >= 40 ? 'text-y2k-yellow' : 'text-y2k-pink'
